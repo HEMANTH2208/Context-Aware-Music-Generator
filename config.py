@@ -66,7 +66,7 @@ DEFAULT_TEMPO: int = 100
 MIN_TEMPO: int = 60
 MAX_TEMPO: int = 160
 
-# Artifact file paths
+# Artifact file paths (Baseline LSTM)
 MODEL_PATH: Path = ARTIFACTS_DIR / "music_model.keras"
 NOTE_MAPPING_PATH: Path = ARTIFACTS_DIR / "note_mapping.json"
 MODEL_CONFIG_PATH: Path = ARTIFACTS_DIR / "model_config.json"
@@ -74,6 +74,17 @@ TRAINING_HISTORY_PATH: Path = ARTIFACTS_DIR / "training_history.json"
 LOSS_PLOT_PATH: Path = ARTIFACTS_DIR / "training_loss.png"
 ACCURACY_PLOT_PATH: Path = ARTIFACTS_DIR / "training_accuracy.png"
 EVALUATION_PLOT_PATH: Path = ARTIFACTS_DIR / "evaluation_metrics.png"
+
+# Artifact file paths (Conditional LSTM - versioned separately)
+CONDITIONAL_MODEL_PATH: Path = ARTIFACTS_DIR / "conditional_music_model.keras"
+CONDITIONAL_MODEL_CONFIG_PATH: Path = ARTIFACTS_DIR / "conditional_model_config.json"
+CONDITIONAL_HISTORY_PATH: Path = ARTIFACTS_DIR / "conditional_training_history.json"
+CONDITIONAL_LOSS_PLOT_PATH: Path = ARTIFACTS_DIR / "conditional_training_loss.png"
+
+# Reference uploads and composition state
+TEMP_UPLOADS_DIR: Path = OUTPUTS_DIR / "tmp_uploads"
+MAX_REFERENCE_FILE_BYTES: int = 15 * 1024 * 1024  # 15 MB
+ALLOWED_REFERENCE_EXTENSIONS: tuple[str, ...] = (".mid", ".midi", ".mp3", ".wav")
 
 # Processed dataset file paths
 TRAIN_DATA_PATH: Path = PROCESSED_DATASET_DIR / "train_sequences.npz"

@@ -8,7 +8,10 @@ import numpy as np
 import tensorflow as tf
 
 from config import SEQUENCE_LENGTH, VOCAB_SIZE
+from context.condition_encoder import CHORD_NONE_ID, build_condition_inputs
 from model.architecture import build_lstm_model
+from model.conditional_architecture import build_conditional_lstm_model
+from model.model_registry import list_registered_models
 from model.train import train_model
 
 
@@ -62,3 +65,25 @@ def test_model_training_save_and_reload(tmp_path: Path) -> None:
     assert preds.shape == (3, VOCAB_SIZE)
     assert np.all(np.isfinite(preds))
     np.testing.assert_allclose(np.sum(preds, axis=1), np.ones(3), atol=1e-5)
+
+
+def test_conditional_lstm_architecture_and_registry(tmp_path: Path) -> None:
+    model = build_conditional_lstm_model(sequence_length=10)
+    assert model.output_shape == (None, VOCAB_SIZE)
+
+    cond = build_condition_inputs("Folk", "Calm", "Medium", 110, chord_id=CHORD_NONE_ID, batch_size=2)
+    cond["note_sequence"] = np.zeros((2, 10), dtype=np.int32)
+    preds = model(cond, training=False).numpy()
+    assert preds.shape == (2, VOCAB_SIZE)
+    assert np.all(np.isfinite(preds))
+    np.testing.assert_allclose(np.sum(preds, axis=1), np.ones(2), atol=1e-5)
+
+    saved_path = tmp_path / "conditional.keras"
+    model.save(saved_path)
+    reloaded = tf.keras.models.load_model(saved_path)
+    reloaded_preds = reloaded(cond, training=False).numpy()
+    np.testing.assert_allclose(preds, reloaded_preds, atol=1e-5)
+
+    models = list_registered_models()
+    assert any(m["id"] == "baseline_lstm" for m in models)
+    assert any(m["id"] == "conditional_lstm" for m in models)

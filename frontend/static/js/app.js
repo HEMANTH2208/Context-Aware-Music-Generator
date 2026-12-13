@@ -1,243 +1,689 @@
 (() => {
-  const LIMITS = {
-    minNotes: 50,
-    maxNotes: 300,
-    minTemp: 0.5,
-    maxTemp: 1.5,
-    minTempo: 60,
-    maxTempo: 160,
-  };
+  // Navigation & Drawers
+  const navNewBtn = document.getElementById("nav-new-btn");
+  const navHistoryBtn = document.getElementById("nav-history-btn");
+  const navSettingsBtn = document.getElementById("nav-settings-btn");
+  const infoDrawer = document.getElementById("info-drawer");
+  const historyDrawer = document.getElementById("history-drawer");
+  const closeDrawerBtn = document.getElementById("close-drawer-btn");
+  const closeHistoryBtn = document.getElementById("close-history-btn");
+  const modelInfoBody = document.getElementById("model-info-body");
+  const historyList = document.getElementById("history-list");
+  const historyCount = document.getElementById("history-count");
 
-  const form = document.getElementById("generate-form");
-  const numNotesInput = document.getElementById("num-notes");
-  const temperatureInput = document.getElementById("temperature");
-  const tempoInput = document.getElementById("tempo");
-
-  const numNotesValue = document.getElementById("num-notes-value");
-  const temperatureValue = document.getElementById("temperature-value");
-  const tempoValue = document.getElementById("tempo-value");
-
-  const generateBtn = document.getElementById("generate-btn");
+  // Mode Tabs & Status
+  const tabComposer = document.getElementById("tab-composer");
+  const tabClassic = document.getElementById("tab-classic");
+  const modeComposer = document.getElementById("mode-composer");
+  const modeClassic = document.getElementById("mode-classic");
   const statusDot = document.getElementById("status-dot");
   const statusText = document.getElementById("status-text");
 
-  const emptyState = document.getElementById("empty-state");
-  const melodyDetails = document.getElementById("melody-details");
-  const metaFilename = document.getElementById("meta-filename");
-  const metaNumNotes = document.getElementById("meta-num-notes");
-  const metaTempo = document.getElementById("meta-tempo");
-  const metaTemperature = document.getElementById("meta-temperature");
-  const audibleCount = document.getElementById("audible-count");
-  const noteStrip = document.getElementById("note-strip");
+  // Mode A Controls
+  const composerForm = document.getElementById("composer-form");
+  const ctxGenre = document.getElementById("ctx-genre");
+  const ctxMood = document.getElementById("ctx-mood");
+  const ctxSituation = document.getElementById("ctx-situation");
+  const ctxEnergy = document.getElementById("ctx-energy");
+  const ctxComplexity = document.getElementById("ctx-complexity");
+  const ctxDurationPreset = document.getElementById("ctx-duration-preset");
+  const ctxDuration = document.getElementById("ctx-duration");
+  const ctxTempo = document.getElementById("ctx-tempo");
+  const ctxTempoVal = document.getElementById("ctx-tempo-val");
+  const ctxInstruments = document.getElementById("ctx-instruments");
+  const composeBtn = document.getElementById("compose-btn");
 
-  const playBtn = document.getElementById("play-btn");
-  const stopBtn = document.getElementById("stop-btn");
-  const downloadBtn = document.getElementById("download-btn");
+  // Optional Reference Controls
+  const useRefToggle = document.getElementById("use-reference-toggle");
+  const refPanel = document.getElementById("reference-panel");
+  const refFileInput = document.getElementById("ref-file-input");
+  const analyzeRefBtn = document.getElementById("analyze-ref-btn");
+  const removeRefBtn = document.getElementById("remove-ref-btn");
+  const refResultBox = document.getElementById("ref-analysis-result");
+  const refSimilarityOpts = document.getElementById("ref-similarity-opts");
 
-  let isGenerating = false;
-  let currentMelody = null;
-  let activeSynth = null;
-  let scheduledEndTimer = null;
+  // Mode A Workspace
+  const compEmptyState = document.getElementById("comp-empty-state");
+  const compWorkspace = document.getElementById("comp-workspace");
+  const compIdBadge = document.getElementById("comp-id-badge");
+  const compKey = document.getElementById("comp-key");
+  const compTempo = document.getElementById("comp-tempo");
+  const compDuration = document.getElementById("comp-duration");
+  const compModel = document.getElementById("comp-model");
+  const compTracks = document.getElementById("comp-tracks");
+  const limitationsBanner = document.getElementById("limitations-banner");
+  const timelineCanvas = document.getElementById("timeline-canvas");
+  const chordStrip = document.getElementById("chord-strip");
+  const chordCount = document.getElementById("chord-count");
+
+  const compPlayBtn = document.getElementById("comp-play-btn");
+  const compPauseBtn = document.getElementById("comp-pause-btn");
+  const compStopBtn = document.getElementById("comp-stop-btn");
+  const regenMelodyBtn = document.getElementById("regen-melody-btn");
+  const regenChordsBtn = document.getElementById("regen-chords-btn");
+  const newVariationBtn = document.getElementById("new-variation-btn");
+  const compDownloadBtn = document.getElementById("comp-download-btn");
+
+  // Mode B (Classic) Controls
+  const classicForm = document.getElementById("classic-form");
+  const classicNotes = document.getElementById("classic-notes");
+  const classicTemp = document.getElementById("classic-temp");
+  const classicTempo = document.getElementById("classic-tempo");
+  const classicNotesVal = document.getElementById("classic-notes-val");
+  const classicTempVal = document.getElementById("classic-temp-val");
+  const classicTempoVal = document.getElementById("classic-tempo-val");
+  const classicGenerateBtn = document.getElementById("classic-generate-btn");
+  const classicEmpty = document.getElementById("classic-empty");
+  const classicResult = document.getElementById("classic-result");
+  const classicFilename = document.getElementById("classic-filename");
+  const classicCount = document.getElementById("classic-count");
+  const classicResTempo = document.getElementById("classic-res-tempo");
+  const classicResTemp = document.getElementById("classic-res-temp");
+  const classicNoteStrip = document.getElementById("classic-note-strip");
+  const classicPlayBtn = document.getElementById("classic-play-btn");
+  const classicStopBtn = document.getElementById("classic-stop-btn");
+  const classicDownloadBtn = document.getElementById("classic-download-btn");
+
+  // Application State
+  let isBusy = false;
+  let referenceFeatures = null;
+  let currentComposition = null;
+  let currentClassicMelody = null;
+  const sessionCompositions = [];
+
+  // Audio State
+  let activeSynths = [];
+  let endTimer = null;
+  let isPaused = false;
 
   function setStatus(state, message) {
     statusDot.className = "status-dot";
-    if (state) {
-      statusDot.classList.add(state);
-    }
+    if (state) statusDot.classList.add(state);
     statusText.textContent = message;
   }
 
-  function updateSliderLabels() {
-    numNotesValue.textContent = numNotesInput.value;
-    temperatureValue.textContent = Number(temperatureInput.value).toFixed(1);
-    tempoValue.textContent = tempoInput.value;
-  }
-
-  function validateInputs(numNotes, temperature, tempo) {
-    if (!Number.isInteger(numNotes) || numNotes < LIMITS.minNotes || numNotes > LIMITS.maxNotes) {
-      return `Number of notes must be between ${LIMITS.minNotes} and ${LIMITS.maxNotes}.`;
-    }
-    if (Number.isNaN(temperature) || temperature < LIMITS.minTemp || temperature > LIMITS.maxTemp) {
-      return `Temperature must be between ${LIMITS.minTemp} and ${LIMITS.maxTemp}.`;
-    }
-    if (!Number.isInteger(tempo) || tempo < LIMITS.minTempo || tempo > LIMITS.maxTempo) {
-      return `Tempo must be between ${LIMITS.minTempo} and ${LIMITS.maxTempo} BPM.`;
-    }
-    return null;
-  }
-
-  function stopPlayback() {
-    if (scheduledEndTimer !== null) {
-      clearTimeout(scheduledEndTimer);
-      scheduledEndTimer = null;
+  function stopAllAudio() {
+    if (endTimer !== null) {
+      clearTimeout(endTimer);
+      endTimer = null;
     }
     if (typeof Tone !== "undefined") {
       Tone.Transport.stop();
       Tone.Transport.cancel(0);
     }
-    if (activeSynth) {
-      activeSynth.dispose();
-      activeSynth = null;
+    for (const s of activeSynths) {
+      try { s.dispose(); } catch (_) {}
     }
-    playBtn.disabled = !currentMelody;
-    stopBtn.disabled = true;
+    activeSynths = [];
+    isPaused = false;
+
+    compPlayBtn.disabled = !currentComposition;
+    compPauseBtn.disabled = true;
+    compStopBtn.disabled = true;
+    classicPlayBtn.disabled = !currentClassicMelody;
+    classicStopBtn.disabled = true;
   }
 
-  async function startPlayback() {
-    if (!currentMelody || !Array.isArray(currentMelody.note_events)) {
-      return;
+  async function loadOptionsAndModels() {
+    try {
+      const res = await fetch("/api/options");
+      const data = await res.json();
+      modelInfoBody.innerHTML = "";
+      const activeBox = document.createElement("div");
+      activeBox.className = "info-box";
+      activeBox.innerHTML = `<strong>Active Model:</strong> <code>${data.active_model_id}</code><br>
+        <strong>Dataset-Learned Genres:</strong> ${data.dataset_learned_genres.join(", ")}`;
+      modelInfoBody.appendChild(activeBox);
+
+      for (const m of data.models || []) {
+        const box = document.createElement("div");
+        box.className = "info-box";
+        box.innerHTML = `<strong>${m.name}</strong> (${m.available ? "Available" : "Not Trained"})<br>
+          <span class="muted">${m.training_dataset}</span>`;
+        modelInfoBody.appendChild(box);
+      }
+    } catch (_) {
+      modelInfoBody.innerHTML = "<div class='info-box'>Unable to load model metadata.</div>";
     }
+  }
+
+  function drawTimeline(comp) {
+    const ctx = timelineCanvas.getContext("2d");
+    const w = timelineCanvas.width;
+    const h = timelineCanvas.height;
+    ctx.clearRect(0, 0, w, h);
+
+    const totalSec = Math.max(Number(comp.duration_seconds) || 30, 1);
+    const labelW = 74;
+    const plotW = w - labelW - 12;
+    const laneH = (h - 24) / 3;
+
+    // Background lanes
+    const lanes = [
+      { name: "Melody", y: 12, color: "#4F46E5" },
+      { name: "Chords", y: 12 + laneH, color: "#818CF8" },
+      { name: "Bass", y: 12 + laneH * 2, color: "#16A34A" },
+    ];
+
+    ctx.font = "600 11px -apple-system, sans-serif";
+    lanes.forEach((lane, idx) => {
+      if (idx % 2 === 1) {
+        ctx.fillStyle = "#F8FAFC";
+        ctx.fillRect(labelW, lane.y, plotW, laneH);
+      }
+      ctx.strokeStyle = "#E2E8F0";
+      ctx.beginPath();
+      ctx.moveTo(labelW, lane.y + laneH);
+      ctx.lineTo(w - 12, lane.y + laneH);
+      ctx.stroke();
+
+      ctx.fillStyle = "#172033";
+      ctx.fillText(lane.name, 10, lane.y + laneH / 2 + 4);
+    });
+
+    // Measure grid lines
+    ctx.strokeStyle = "#E2E8F0";
+    for (const ch of comp.chord_events || []) {
+      const x = labelW + (ch.start_time / totalSec) * plotW;
+      ctx.beginPath();
+      ctx.moveTo(x, 12);
+      ctx.lineTo(x, h - 12);
+      ctx.stroke();
+    }
+
+    // Draw Melody notes (mapped to pitch 48..84 inside Melody lane)
+    ctx.fillStyle = "#4F46E5";
+    for (const ev of comp.melody_events || []) {
+      if (ev.is_rest || ev.pitch == null) continue;
+      const x = labelW + (ev.start_time / totalSec) * plotW;
+      const nw = Math.max(3, (ev.duration / totalSec) * plotW);
+      const norm = Math.max(0, Math.min(1, (ev.pitch - 48) / 36));
+      const ny = lanes[0].y + laneH - 8 - norm * (laneH - 14);
+      ctx.fillRect(x, ny, nw, 6);
+    }
+
+    // Draw Chord blocks
+    for (const ch of comp.chord_events || []) {
+      const x = labelW + (ch.start_time / totalSec) * plotW;
+      const cw = Math.max(6, (ch.duration / totalSec) * plotW);
+      ctx.fillStyle = "rgba(129, 140, 248, 0.25)";
+      ctx.fillRect(x + 1, lanes[1].y + 10, cw - 2, laneH - 20);
+      ctx.strokeStyle = "#818CF8";
+      ctx.strokeRect(x + 1, lanes[1].y + 10, cw - 2, laneH - 20);
+      ctx.fillStyle = "#172033";
+      ctx.fillText(ch.symbol, x + 5, lanes[1].y + laneH / 2 + 4);
+    }
+
+    // Draw Bass notes
+    ctx.fillStyle = "#16A34A";
+    for (const bv of comp.bass_events || []) {
+      if (bv.is_rest || bv.pitch == null) continue;
+      const x = labelW + (bv.start_time / totalSec) * plotW;
+      const bw = Math.max(4, (bv.duration / totalSec) * plotW);
+      const norm = Math.max(0, Math.min(1, (bv.pitch - 34) / 20));
+      const by = lanes[2].y + laneH - 10 - norm * (laneH - 18);
+      ctx.fillRect(x, by, bw, 7);
+    }
+  }
+
+  function renderComposition(comp) {
+    currentComposition = comp;
+    compEmptyState.classList.add("hidden");
+    compWorkspace.classList.remove("hidden");
+
+    compIdBadge.textContent = `ID: ${comp.composition_id}`;
+    compIdBadge.classList.remove("hidden");
+    compKey.textContent = comp.suggested_key;
+    compTempo.textContent = `${comp.tempo} BPM`;
+    compDuration.textContent = `${comp.duration_seconds}s`;
+    compModel.textContent = comp.model_id;
+
+    const instNames = [
+      comp.instruments?.melody?.name,
+      comp.instruments?.chords?.name,
+      comp.instruments?.bass?.name,
+      comp.instruments?.percussion?.enabled ? "Percussion" : null,
+    ].filter(Boolean);
+    compTracks.textContent = instNames.join(", ");
+
+    const lims = comp.context?.limitations || [];
+    if (lims.length > 0) {
+      limitationsBanner.textContent = lims[0];
+      limitationsBanner.classList.remove("hidden");
+    } else {
+      limitationsBanner.classList.add("hidden");
+    }
+
+    chordStrip.innerHTML = "";
+    const chords = comp.chord_events || [];
+    chordCount.textContent = `${chords.length} measures`;
+    for (const ch of chords) {
+      const pill = document.createElement("span");
+      pill.className = "chord-pill";
+      pill.textContent = `${ch.symbol} (${ch.roman_numeral})`;
+      chordStrip.appendChild(pill);
+    }
+
+    drawTimeline(comp);
+    compPlayBtn.disabled = false;
+    compPauseBtn.disabled = true;
+    compStopBtn.disabled = true;
+  }
+
+  function addToSessionHistory(comp) {
+    const existingIdx = sessionCompositions.findIndex(
+      (c) => c.composition_id === comp.composition_id
+    );
+    if (existingIdx >= 0) {
+      sessionCompositions[existingIdx] = comp;
+    } else {
+      sessionCompositions.unshift(comp);
+    }
+    historyCount.textContent = String(sessionCompositions.length);
+    historyList.innerHTML = "";
+    for (const item of sessionCompositions) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn btn-outline btn-sm";
+      btn.textContent = `${item.context.genre} / ${item.context.mood} (${item.suggested_key}, ${item.tempo} BPM)`;
+      btn.addEventListener("click", () => {
+        stopAllAudio();
+        renderComposition(item);
+        historyDrawer.classList.add("hidden");
+      });
+      historyList.appendChild(btn);
+    }
+  }
+
+  async function startCompositionPlayback() {
+    if (!currentComposition) return;
     if (typeof Tone === "undefined") {
-      setStatus("error", "Audio playback library (Tone.js) failed to load.");
+      setStatus("error", "Tone.js audio library failed to load.");
       return;
     }
 
-    stopPlayback();
-
-    await Tone.start();
-    Tone.Transport.bpm.value = currentMelody.tempo;
-
-    activeSynth = new Tone.Synth({
-      oscillator: { type: "triangle" },
-      envelope: { attack: 0.02, decay: 0.1, sustain: 0.4, release: 0.2 },
-    }).toDestination();
-
-    let totalDuration = 0;
-    const baseTime = 0.05;
-
-    for (const ev of currentMelody.note_events) {
-      const start = Number(ev.start_time) || 0;
-      const duration = Number(ev.duration) || 0.2;
-      const end = start + duration;
-      if (end > totalDuration) {
-        totalDuration = end;
-      }
-      if (ev.is_rest || ev.pitch === null || ev.pitch === undefined) {
-        continue;
-      }
-
-      const freq = Tone.Frequency(Number(ev.pitch), "midi").toNote();
-      Tone.Transport.schedule((time) => {
-        if (activeSynth) {
-          activeSynth.triggerAttackRelease(freq, duration, time);
-        }
-      }, baseTime + start);
+    if (isPaused) {
+      isPaused = false;
+      Tone.Transport.start();
+      compPlayBtn.disabled = true;
+      compPauseBtn.disabled = false;
+      compStopBtn.disabled = false;
+      return;
     }
 
-    playBtn.disabled = true;
-    stopBtn.disabled = false;
+    stopAllAudio();
+    await Tone.start();
+    Tone.Transport.bpm.value = currentComposition.tempo;
+
+    const melSynth = new Tone.Synth({
+      oscillator: { type: "triangle" },
+      envelope: { attack: 0.02, decay: 0.1, sustain: 0.45, release: 0.2 },
+    }).toDestination();
+    melSynth.volume.value = -4;
+
+    const chordSynth = new Tone.PolySynth(Tone.Synth, {
+      oscillator: { type: "sine" },
+      envelope: { attack: 0.05, decay: 0.2, sustain: 0.5, release: 0.4 },
+    }).toDestination();
+    chordSynth.volume.value = -12;
+
+    const bassSynth = new Tone.MonoSynth({
+      oscillator: { type: "triangle" },
+      envelope: { attack: 0.02, decay: 0.15, sustain: 0.5, release: 0.2 },
+    }).toDestination();
+    bassSynth.volume.value = -8;
+
+    activeSynths = [melSynth, chordSynth, bassSynth];
+
+    let maxEnd = 0;
+    const offset = 0.05;
+
+    for (const ev of currentComposition.melody_events || []) {
+      const end = ev.start_time + ev.duration;
+      if (end > maxEnd) maxEnd = end;
+      if (ev.is_rest || ev.pitch == null) continue;
+      const note = Tone.Frequency(ev.pitch, "midi").toNote();
+      Tone.Transport.schedule((t) => melSynth.triggerAttackRelease(note, ev.duration, t), offset + ev.start_time);
+    }
+
+    for (const ch of currentComposition.chord_events || []) {
+      const end = ch.start_time + ch.duration;
+      if (end > maxEnd) maxEnd = end;
+      const notes = (ch.pitches || []).map((p) => Tone.Frequency(p, "midi").toNote());
+      if (notes.length > 0) {
+        Tone.Transport.schedule((t) => chordSynth.triggerAttackRelease(notes, ch.duration, t), offset + ch.start_time);
+      }
+    }
+
+    for (const bv of currentComposition.bass_events || []) {
+      const end = bv.start_time + bv.duration;
+      if (end > maxEnd) maxEnd = end;
+      if (bv.is_rest || bv.pitch == null) continue;
+      const note = Tone.Frequency(bv.pitch, "midi").toNote();
+      Tone.Transport.schedule((t) => bassSynth.triggerAttackRelease(note, bv.duration, t), offset + bv.start_time);
+    }
+
+    compPlayBtn.disabled = true;
+    compPauseBtn.disabled = false;
+    compStopBtn.disabled = false;
     Tone.Transport.start();
 
-    scheduledEndTimer = setTimeout(() => {
-      stopPlayback();
-    }, (totalDuration + 0.25) * 1000);
+    endTimer = setTimeout(() => {
+      stopAllAudio();
+    }, (maxEnd + 0.4) * 1000);
   }
 
-  function renderMelody(data) {
-    currentMelody = data;
-    emptyState.classList.add("hidden");
-    melodyDetails.classList.remove("hidden");
-
-    metaFilename.textContent = data.filename;
-    metaNumNotes.textContent = String(data.num_notes);
-    metaTempo.textContent = `${data.tempo} BPM`;
-    metaTemperature.textContent = Number(data.temperature).toFixed(1);
-
-    const events = Array.isArray(data.note_events) ? data.note_events : [];
-    const audibleNotes = events.filter((ev) => !ev.is_rest).length;
-    audibleCount.textContent = `${audibleNotes} audible notes / ${events.length} tokens`;
-
-    noteStrip.innerHTML = "";
-    for (const ev of events) {
-      const pill = document.createElement("span");
-      pill.className = ev.is_rest ? "note-pill rest" : "note-pill";
-      pill.textContent = ev.is_rest ? "REST" : ev.note_name;
-      noteStrip.appendChild(pill);
+  function pauseCompositionPlayback() {
+    if (typeof Tone !== "undefined") {
+      Tone.Transport.pause();
+      isPaused = true;
+      compPlayBtn.disabled = false;
+      compPauseBtn.disabled = true;
+      compStopBtn.disabled = false;
     }
-
-    playBtn.disabled = false;
-    stopBtn.disabled = true;
   }
 
-  async function handleGenerate(event) {
-    event.preventDefault();
-    if (isGenerating) {
-      return;
-    }
-
-    const numNotes = Number.parseInt(numNotesInput.value, 10);
-    const temperature = Number.parseFloat(temperatureInput.value);
-    const tempo = Number.parseInt(tempoInput.value, 10);
-
-    const validationError = validateInputs(numNotes, temperature, tempo);
-    if (validationError) {
-      setStatus("error", validationError);
-      return;
-    }
-
-    stopPlayback();
-    isGenerating = true;
-    generateBtn.disabled = true;
-    setStatus("generating", "Generating melody...");
-
+  async function runApiAction(button, statusLabel, url, method = "POST", body = null) {
+    if (isBusy) return null;
+    isBusy = true;
+    if (button) button.disabled = true;
+    setStatus("busy", statusLabel);
     try {
-      const response = await fetch("/api/generate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          num_notes: numNotes,
-          temperature: temperature,
-          tempo: tempo,
-        }),
-      });
-
-      const payload = await response.json();
-      if (!response.ok || !payload.success) {
-        throw new Error(payload.error || "Generation failed.");
+      const opts = { method, headers: {} };
+      if (body !== null) {
+        opts.headers["Content-Type"] = "application/json";
+        opts.body = JSON.stringify(body);
       }
-
-      renderMelody(payload);
-      setStatus("success", "Generation successful");
+      const res = await fetch(url, opts);
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Request failed.");
+      }
+      return data;
     } catch (err) {
-      setStatus("error", `Generation failed: ${err.message}`);
+      setStatus("error", err.message);
+      return null;
     } finally {
-      isGenerating = false;
-      generateBtn.disabled = false;
+      isBusy = false;
+      if (button) button.disabled = false;
     }
   }
 
-  async function handleDownload() {
-    if (!currentMelody || !currentMelody.download_url) {
+  // Event Listeners
+  tabComposer.addEventListener("click", () => {
+    stopAllAudio();
+    tabComposer.classList.add("active");
+    tabClassic.classList.remove("active");
+    modeComposer.classList.remove("hidden");
+    modeClassic.classList.add("hidden");
+  });
+
+  tabClassic.addEventListener("click", () => {
+    stopAllAudio();
+    tabClassic.classList.add("active");
+    tabComposer.classList.remove("active");
+    modeClassic.classList.remove("hidden");
+    modeComposer.classList.add("hidden");
+  });
+
+  navSettingsBtn.addEventListener("click", () => {
+    historyDrawer.classList.add("hidden");
+    infoDrawer.classList.toggle("hidden");
+  });
+  closeDrawerBtn.addEventListener("click", () => infoDrawer.classList.add("hidden"));
+
+  navHistoryBtn.addEventListener("click", () => {
+    infoDrawer.classList.add("hidden");
+    historyDrawer.classList.toggle("hidden");
+  });
+  closeHistoryBtn.addEventListener("click", () => historyDrawer.classList.add("hidden"));
+
+  navNewBtn.addEventListener("click", () => {
+    stopAllAudio();
+    currentComposition = null;
+    compWorkspace.classList.add("hidden");
+    compEmptyState.classList.remove("hidden");
+    compIdBadge.classList.add("hidden");
+    setStatus("", "Ready for new composition");
+  });
+
+  ctxTempo.addEventListener("input", () => {
+    ctxTempoVal.textContent = `${ctxTempo.value} BPM`;
+  });
+
+  ctxDurationPreset.addEventListener("change", () => {
+    if (ctxDurationPreset.value !== "custom") {
+      ctxDuration.value = ctxDurationPreset.value;
+    }
+  });
+
+  useRefToggle.addEventListener("change", () => {
+    refPanel.classList.toggle("hidden", !useRefToggle.checked);
+    if (!useRefToggle.checked) {
+      referenceFeatures = null;
+    }
+  });
+
+  analyzeRefBtn.addEventListener("click", async () => {
+    const file = refFileInput.files[0];
+    if (!file) {
+      setStatus("error", "Please select a MIDI, MP3, or WAV file first.");
       return;
     }
+    const formData = new FormData();
+    formData.append("file", file);
+    analyzeRefBtn.disabled = true;
+    setStatus("busy", "Analyzing reference music...");
     try {
-      const response = await fetch(currentMelody.download_url);
-      if (!response.ok) {
-        const errData = await response.json().catch(() => ({}));
-        throw new Error(errData.error || `Download failed (${response.status})`);
+      const res = await fetch("/api/reference/analyze", { method: "POST", body: formData });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || "Reference analysis failed.");
       }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = currentMelody.filename || "generated_melody.mid";
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      referenceFeatures = data.features;
+      refResultBox.innerHTML = `<strong>${referenceFeatures.filename}</strong> (${referenceFeatures.source_type.toUpperCase()})<br>
+        Key: <strong>${referenceFeatures.estimated_key}</strong> &bull;
+        Tempo: <strong>${referenceFeatures.tempo_bpm} BPM</strong> &bull;
+        Energy: <strong>${referenceFeatures.energy_level}</strong>` +
+        (referenceFeatures.disclaimer ? `<br><span class="muted">${referenceFeatures.disclaimer}</span>` : "");
+      refResultBox.classList.remove("hidden");
+      refSimilarityOpts.classList.remove("hidden");
+      removeRefBtn.classList.remove("hidden");
+      setStatus("success", "Reference analyzed");
     } catch (err) {
-      setStatus("error", `Download failed: ${err.message}`);
+      referenceFeatures = null;
+      setStatus("error", err.message);
+    } finally {
+      analyzeRefBtn.disabled = false;
+    }
+  });
+
+  removeRefBtn.addEventListener("click", () => {
+    referenceFeatures = null;
+    refFileInput.value = "";
+    refResultBox.classList.add("hidden");
+    refSimilarityOpts.classList.add("hidden");
+    removeRefBtn.classList.add("hidden");
+    setStatus("", "Reference removed");
+  });
+
+  composerForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    stopAllAudio();
+    const selectedInstruments = Array.from(
+      ctxInstruments.querySelectorAll("input[type='checkbox']:checked")
+    ).map((el) => el.value);
+
+    const payload = {
+      genre: ctxGenre.value,
+      mood: ctxMood.value,
+      situation: ctxSituation.value,
+      energy: ctxEnergy.value,
+      complexity: ctxComplexity.value,
+      tempo: Number.parseInt(ctxTempo.value, 10),
+      duration_seconds: Number.parseInt(ctxDuration.value, 10),
+      instruments: selectedInstruments,
+      reference_features: useRefToggle.checked ? referenceFeatures : null,
+      similarity_options: useRefToggle.checked && referenceFeatures ? {
+        similar_tempo: document.getElementById("sim-tempo").checked,
+        similar_harmony: document.getElementById("sim-harmony").checked,
+        similar_rhythm: document.getElementById("sim-rhythm").checked,
+        similar_energy: document.getElementById("sim-energy").checked,
+      } : null,
+    };
+
+    const data = await runApiAction(composeBtn, "Composing multi-track arrangement...", "/api/compositions", "POST", payload);
+    if (data && data.composition) {
+      renderComposition(data.composition);
+      addToSessionHistory(data.composition);
+      setStatus("success", "Composition ready");
+    }
+  });
+
+  regenMelodyBtn.addEventListener("click", async () => {
+    if (!currentComposition) return;
+    stopAllAudio();
+    const data = await runApiAction(
+      regenMelodyBtn,
+      "Regenerating melody (preserving chords)...",
+      `/api/compositions/${currentComposition.composition_id}/regenerate-melody`,
+      "POST",
+      {}
+    );
+    if (data && data.composition) {
+      renderComposition(data.composition);
+      setStatus("success", "Melody regenerated");
+    }
+  });
+
+  regenChordsBtn.addEventListener("click", async () => {
+    if (!currentComposition) return;
+    stopAllAudio();
+    const data = await runApiAction(
+      regenChordsBtn,
+      "Regenerating chord progression...",
+      `/api/compositions/${currentComposition.composition_id}/regenerate-chords`,
+      "POST",
+      { preserve_melody: true }
+    );
+    if (data && data.composition) {
+      renderComposition(data.composition);
+      setStatus("success", "Chords regenerated");
+    }
+  });
+
+  newVariationBtn.addEventListener("click", async () => {
+    if (!currentComposition) return;
+    stopAllAudio();
+    const data = await runApiAction(
+      newVariationBtn,
+      "Creating new variation...",
+      `/api/compositions/${currentComposition.composition_id}/variation`,
+      "POST",
+      {}
+    );
+    if (data && data.composition) {
+      renderComposition(data.composition);
+      addToSessionHistory(data.composition);
+      setStatus("success", "New variation ready");
+    }
+  });
+
+  compPlayBtn.addEventListener("click", startCompositionPlayback);
+  compPauseBtn.addEventListener("click", pauseCompositionPlayback);
+  compStopBtn.addEventListener("click", stopAllAudio);
+
+  async function downloadMidi(url, filename) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Download failed.");
+      const blob = await res.blob();
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(objUrl);
+    } catch (err) {
+      setStatus("error", err.message);
     }
   }
 
-  numNotesInput.addEventListener("input", updateSliderLabels);
-  temperatureInput.addEventListener("input", updateSliderLabels);
-  tempoInput.addEventListener("input", updateSliderLabels);
-  form.addEventListener("submit", handleGenerate);
-  playBtn.addEventListener("click", startPlayback);
-  stopBtn.addEventListener("click", stopPlayback);
-  downloadBtn.addEventListener("click", handleDownload);
+  compDownloadBtn.addEventListener("click", () => {
+    if (currentComposition) {
+      downloadMidi(currentComposition.download_url, currentComposition.midi_filename);
+    }
+  });
 
-  updateSliderLabels();
-  setStatus("", "Waiting");
+  // Mode B (Classic) Handlers
+  const syncClassicLabels = () => {
+    classicNotesVal.textContent = classicNotes.value;
+    classicTempVal.textContent = Number(classicTemp.value).toFixed(1);
+    classicTempoVal.textContent = classicTempo.value;
+  };
+  classicNotes.addEventListener("input", syncClassicLabels);
+  classicTemp.addEventListener("input", syncClassicLabels);
+  classicTempo.addEventListener("input", syncClassicLabels);
+  syncClassicLabels();
+
+  classicForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    stopAllAudio();
+    const data = await runApiAction(classicGenerateBtn, "Generating classic melody...", "/api/generate", "POST", {
+      num_notes: Number.parseInt(classicNotes.value, 10),
+      temperature: Number.parseFloat(classicTemp.value),
+      tempo: Number.parseInt(classicTempo.value, 10),
+    });
+    if (data) {
+      currentClassicMelody = data;
+      classicEmpty.classList.add("hidden");
+      classicResult.classList.remove("hidden");
+      classicFilename.textContent = data.filename;
+      classicCount.textContent = String(data.num_notes);
+      classicResTempo.textContent = `${data.tempo} BPM`;
+      classicResTemp.textContent = Number(data.temperature).toFixed(1);
+      classicNoteStrip.innerHTML = "";
+      for (const ev of data.note_events || []) {
+        const pill = document.createElement("span");
+        pill.className = ev.is_rest ? "note-pill rest" : "note-pill";
+        pill.textContent = ev.is_rest ? "REST" : ev.note_name;
+        classicNoteStrip.appendChild(pill);
+      }
+      classicPlayBtn.disabled = false;
+      classicStopBtn.disabled = true;
+      setStatus("success", "Classic melody generated");
+    }
+  });
+
+  classicPlayBtn.addEventListener("click", async () => {
+    if (!currentClassicMelody || typeof Tone === "undefined") return;
+    stopAllAudio();
+    await Tone.start();
+    Tone.Transport.bpm.value = currentClassicMelody.tempo;
+    const synth = new Tone.Synth({ oscillator: { type: "triangle" } }).toDestination();
+    activeSynths = [synth];
+    let maxEnd = 0;
+    for (const ev of currentClassicMelody.note_events || []) {
+      const end = ev.start_time + ev.duration;
+      if (end > maxEnd) maxEnd = end;
+      if (ev.is_rest || ev.pitch == null) continue;
+      const note = Tone.Frequency(ev.pitch, "midi").toNote();
+      Tone.Transport.schedule((t) => synth.triggerAttackRelease(note, ev.duration, t), 0.05 + ev.start_time);
+    }
+    classicPlayBtn.disabled = true;
+    classicStopBtn.disabled = false;
+    Tone.Transport.start();
+    endTimer = setTimeout(stopAllAudio, (maxEnd + 0.3) * 1000);
+  });
+
+  classicStopBtn.addEventListener("click", stopAllAudio);
+  classicDownloadBtn.addEventListener("click", () => {
+    if (currentClassicMelody) {
+      downloadMidi(currentClassicMelody.download_url, currentClassicMelody.filename);
+    }
+  });
+
+  loadOptionsAndModels();
 })();
