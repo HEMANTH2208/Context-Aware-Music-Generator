@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Melody Generator</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="app-header">
+      <div class="header-badge">AI-Generated Music &bull; Custom LSTM</div>
+      <h1>AI Melody Generator</h1>
+      <p class="subtitle">
+        Monophonic melody synthesis powered by an LSTM neural network trained on the Nottingham MIDI Dataset.
+      </p>
+    </header>
+
+    <main class="main-grid">
+      <section class="panel controls-panel" aria-labelledby="controls-heading">
+        <h2 id="controls-heading">Generation Controls</h2>
+
+        <form id="generate-form" novalidate>
+          <div class="control-group">
+            <div class="label-row">
+              <label for="num-notes">Number of Notes</label>
+              <span class="value-badge" id="num-notes-value">100</span>
+            </div>
+            <input
+              type="range"
+              id="num-notes"
+              name="num_notes"
+              min="50"
+              max="300"
+              step="10"
+              value="100"
+            />
+            <div class="range-hints">
+              <span>50</span>
+              <span>300</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="label-row">
+              <label for="temperature">Temperature</label>
+              <span class="value-badge" id="temperature-value">0.8</span>
+            </div>
+            <input
+              type="range"
+              id="temperature"
+              name="temperature"
+              min="0.5"
+              max="1.5"
+              step="0.1"
+              value="0.8"
+            />
+            <div class="range-hints">
+              <span>0.5 (Conservative)</span>
+              <span>1.5 (Exploratory)</span>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="label-row">
+              <label for="tempo">Tempo (BPM)</label>
+              <span class="value-badge" id="tempo-value">100</span>
+            </div>
+            <input
+              type="range"
+              id="tempo"
+              name="tempo"
+              min="60"
+              max="160"
+              step="5"
+              value="100"
+            />
+            <div class="range-hints">
+              <span>60 BPM</span>
+              <span>160 BPM</span>
+            </div>
+          </div>
+
+          <button type="submit" id="generate-btn" class="btn btn-primary">
+            Generate Melody
+          </button>
+        </form>
+
+        <div class="status-box" id="status-box" role="status" aria-live="polite">
+          <span class="status-dot" id="status-dot"></span>
+          <span id="status-text">Waiting</span>
+        </div>
+      </section>
+
+      <section class="panel output-panel" aria-labelledby="output-heading">
+        <h2 id="output-heading">Generated Melody</h2>
+
+        <div id="empty-state" class="empty-state">
+          <p>Configure your parameters and click <strong>Generate Melody</strong> to synthesize a new MIDI sequence.</p>
+        </div>
+
+        <div id="melody-details" class="melody-details hidden">
+          <dl class="meta-grid">
+            <div class="meta-item">
+              <dt>MIDI Filename</dt>
+              <dd id="meta-filename" class="mono">-</dd>
+            </div>
+            <div class="meta-item">
+              <dt>Generated Tokens</dt>
+              <dd id="meta-num-notes">-</dd>
+            </div>
+            <div class="meta-item">
+              <dt>Tempo</dt>
+              <dd id="meta-tempo">-</dd>
+            </div>
+            <div class="meta-item">
+              <dt>Temperature</dt>
+              <dd id="meta-temperature">-</dd>
+            </div>
+          </dl>
+
+          <div class="playback-bar">
+            <button type="button" id="play-btn" class="btn btn-secondary">
+              Play Preview
+            </button>
+            <button type="button" id="stop-btn" class="btn btn-ghost" disabled>
+              Stop
+            </button>
+            <button type="button" id="download-btn" class="btn btn-accent">
+              Download MIDI
+            </button>
+          </div>
+
+          <div class="note-preview-box">
+            <div class="preview-header">
+              <span>Sequence Preview</span>
+              <span id="audible-count" class="muted"></span>
+            </div>
+            <div id="note-strip" class="note-strip"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

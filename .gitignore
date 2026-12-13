@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+venv/
+.venv/
+env/
+
+# Environment
+.env
+
+# Generated data, models, and outputs
+dataset/raw/
+dataset/processed/
+artifacts/*.keras
+artifacts/*.png
+artifacts/*.json
+outputs/*.mid
+outputs/*.midi
+
+# IDE
+.vscode/
+.idea/

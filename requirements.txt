@@ -1,0 +1,7 @@
+tensorflow>=2.16.0
+numpy>=1.26.0
+matplotlib>=3.8.0
+pretty_midi>=0.2.10
+flask>=3.0.0
+requests>=2.31.0
+pytest>=8.0.0
