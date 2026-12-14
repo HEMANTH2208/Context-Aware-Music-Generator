@@ -1,4 +1,4 @@
-"""Stateful composition manager supporting creation and non-destructive track editing."""
+"""Stateful composition manager supporting creation, evaluation, and track editing."""
 
 from __future__ import annotations
 
@@ -8,8 +8,12 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from composition.instrument_manager import resolve_instrument_assignments
+from composition.midi_composer import compose_multitrack_midi
 from config import BEATS_PER_STEP, OUTPUTS_DIR
 from context.context_mapper import MusicalContextPlan, map_context_to_music
+from evaluation.novelty_evaluator import evaluate_novelty
+from evaluation.quality_evaluator import evaluate_musical_quality
 from generation.bass_generator import generate_bass_line
 from generation.conditional_generator import ConditionalMusicGenerator
 from harmony.chord_generator import (
@@ -18,8 +22,6 @@ from harmony.chord_generator import (
     get_scale_pitch_classes,
 )
 from harmony.harmony_validator import snap_melody_to_chords
-from composition.instrument_manager import resolve_instrument_assignments
-from composition.midi_composer import compose_multitrack_midi
 from reference.reference_processor import apply_reference_to_plan
 
 logger = logging.getLogger(__name__)
@@ -30,6 +32,7 @@ class CompositionState:
     """In-memory representation of an editable multi-track composition."""
 
     composition_id: str
+    title: str
     context_plan: MusicalContextPlan
     model_id: str
     seed_sequence: list[int]
@@ -41,12 +44,16 @@ class CompositionState:
     midi_filename: str
     midi_path: Path
     reference_features: dict[str, Any] | None = None
+    reference_mode: str = "inspired"
     similarity_options: dict[str, bool] = field(default_factory=dict)
+    novelty_report: dict[str, Any] | None = None
+    quality_report: dict[str, Any] | None = None
 
     def to_api_dict(self) -> dict[str, Any]:
         """Serialize composition state for Flask JSON responses."""
         return {
             "composition_id": self.composition_id,
+            "title": self.title,
             "model_id": self.model_id,
             "context": self.context_plan.to_dict(),
             "temperature": self.temperature,
@@ -60,11 +67,14 @@ class CompositionState:
             "midi_filename": self.midi_filename,
             "download_url": f"/api/download/{self.midi_filename}",
             "reference_features": self.reference_features,
+            "reference_mode": self.reference_mode,
+            "novelty_report": self.novelty_report,
+            "quality_report": self.quality_report,
         }
 
 
 class CompositionManager:
-    """Coordinates context mapping, harmony, melody, bass, and editable MIDI export."""
+    """Coordinates context mapping, harmony, melody, bass, evaluation, and MIDI export."""
 
     def __init__(
         self,
@@ -77,13 +87,32 @@ class CompositionManager:
 
     def _require_generator(self) -> ConditionalMusicGenerator:
         if self.generator is None:
-            raise RuntimeError("No LSTM model is loaded for composition generation.")
+            raise RuntimeError("No music generation model is loaded.")
         return self.generator
 
     def get_composition(self, composition_id: str) -> CompositionState:
         if composition_id not in self._compositions:
             raise KeyError(f"Composition '{composition_id}' not found.")
         return self._compositions[composition_id]
+
+    def _evaluate_candidate(
+        self,
+        melody_events: list[dict[str, Any]],
+        chord_events: list[ChordEvent],
+        suggested_key: str,
+        reference_features: dict[str, Any] | None,
+    ) -> tuple[dict[str, Any], dict[str, Any]]:
+        pitches = [
+            int(ev["pitch"])
+            for ev in melody_events
+            if not ev.get("is_rest") and ev.get("pitch") is not None
+        ]
+        ref_pitches = (
+            reference_features.get("extracted_pitches") if reference_features else None
+        )
+        novelty = evaluate_novelty(pitches, reference_pitches=ref_pitches)
+        quality = evaluate_musical_quality(melody_events, chord_events, suggested_key)
+        return novelty.to_dict(), quality.to_dict()
 
     def _export_state_midi(self, state: CompositionState) -> Path:
         midi_path = compose_multitrack_midi(
@@ -114,9 +143,10 @@ class CompositionManager:
         temperature: float | None = None,
         random_seed: int | None = None,
         reference_features: dict[str, Any] | None = None,
+        reference_mode: str = "inspired",
         similarity_options: dict[str, bool] | None = None,
     ) -> CompositionState:
-        """Create a complete multi-track composition from user context."""
+        """Create and evaluate a complete multi-track composition."""
         gen = self._require_generator()
         plan = map_context_to_music(
             genre=genre,
@@ -135,12 +165,37 @@ class CompositionManager:
             float(temperature) if temperature is not None else plan.recommended_temperature
         )
         chord_events = generate_chord_progression(plan, seed=random_seed)
-        melody_events, seed_seq = gen.generate_melody_for_chords(
-            context_plan=plan,
-            chord_events=chord_events,
-            temperature=resolved_temp,
-            random_seed=random_seed,
-        )
+
+        # Generate up to 2 candidates if novelty/quality check recommends retry
+        best_melody: list[dict[str, Any]] = []
+        best_seed: list[int] = []
+        novelty_dict: dict[str, Any] = {}
+        quality_dict: dict[str, Any] = {}
+
+        for attempt in range(2):
+            attempt_seed = (
+                (random_seed + attempt) if random_seed is not None else None
+            )
+            melody_events, seed_seq = gen.generate_melody_for_chords(
+                context_plan=plan,
+                chord_events=chord_events,
+                temperature=resolved_temp,
+                random_seed=attempt_seed,
+                reference_features=reference_features,
+                reference_mode=reference_mode,
+            )
+            nov, qual = self._evaluate_candidate(
+                melody_events, chord_events, plan.suggested_key, reference_features
+            )
+            best_melody, best_seed, novelty_dict, quality_dict = (
+                melody_events,
+                seed_seq,
+                nov,
+                qual,
+            )
+            if nov["passed"] and qual["passed"]:
+                break
+
         bass_events = generate_bass_line(
             chord_events=chord_events,
             tempo_bpm=plan.tempo_bpm,
@@ -150,20 +205,25 @@ class CompositionManager:
         assignments = resolve_instrument_assignments(plan.instruments)
 
         comp_id = uuid.uuid4().hex[:12]
+        title = f"{plan.mood} {plan.genre} in {plan.suggested_key}"
         state = CompositionState(
             composition_id=comp_id,
+            title=title,
             context_plan=plan,
             model_id=gen.model_id,
-            seed_sequence=seed_seq,
+            seed_sequence=best_seed,
             chord_events=chord_events,
-            melody_events=melody_events,
+            melody_events=best_melody,
             bass_events=bass_events,
             instrument_assignments=assignments,
             temperature=resolved_temp,
             midi_filename="",
             midi_path=self.outputs_dir / "pending.mid",
             reference_features=reference_features,
+            reference_mode=reference_mode,
             similarity_options=similarity_options or {},
+            novelty_report=novelty_dict,
+            quality_report=quality_dict,
         )
         self._export_state_midi(state)
         self._compositions[comp_id] = state
@@ -185,10 +245,20 @@ class CompositionManager:
             chord_events=state.chord_events,
             temperature=temp,
             random_seed=random_seed,
+            reference_features=state.reference_features,
+            reference_mode=state.reference_mode,
+        )
+        nov, qual = self._evaluate_candidate(
+            melody_events,
+            state.chord_events,
+            state.context_plan.suggested_key,
+            state.reference_features,
         )
         state.melody_events = melody_events
         state.seed_sequence = seed_seq
         state.temperature = temp
+        state.novelty_report = nov
+        state.quality_report = qual
         self._export_state_midi(state)
         return state
 
@@ -216,6 +286,23 @@ class CompositionManager:
         self._export_state_midi(state)
         return state
 
+    def regenerate_bass(
+        self,
+        composition_id: str,
+        energy: str | None = None,
+    ) -> CompositionState:
+        """Regenerate ONLY the bass track while preserving melody and chords."""
+        state = self.get_composition(composition_id)
+        target_energy = energy or state.context_plan.energy
+        state.bass_events = generate_bass_line(
+            chord_events=state.chord_events,
+            tempo_bpm=state.context_plan.tempo_bpm,
+            energy=target_energy,
+            velocity=state.context_plan.dynamics_velocity,
+        )
+        self._export_state_midi(state)
+        return state
+
     def update_composition(
         self,
         composition_id: str,
@@ -232,12 +319,15 @@ class CompositionManager:
             energy=energy or state.context_plan.energy,
             tempo=tempo if tempo is not None else state.context_plan.tempo_bpm,
             duration_seconds=state.context_plan.duration_seconds,
-            instruments=instruments if instruments is not None else state.context_plan.instruments,
+            instruments=(
+                instruments
+                if instruments is not None
+                else state.context_plan.instruments
+            ),
             complexity=state.context_plan.complexity,
             preferred_key=state.context_plan.suggested_key,
         )
 
-        # Rescale event timestamps if tempo changed
         step_seconds = (60.0 / float(updated_plan.tempo_bpm)) * BEATS_PER_STEP
         for ev in state.melody_events:
             s_step = int(ev.get("start_step", 0))

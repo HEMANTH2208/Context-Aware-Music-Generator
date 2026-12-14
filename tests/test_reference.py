@@ -33,6 +33,8 @@ def test_midi_reference_analysis_and_context_blend(tmp_path: Path) -> None:
     assert features["source_type"] == "midi"
     assert features["tempo_bpm"] == 132
     assert features["note_count"] == 8
+    assert len(features["extracted_pitches"]) == 8
+    assert len(features["remi_tokens"]) > 0
 
     base_plan = map_context_to_music(genre="Folk", mood="Calm", tempo=90)
     blended = apply_reference_to_plan(
@@ -57,6 +59,8 @@ def test_wav_reference_analysis(tmp_path: Path) -> None:
     assert features["source_type"] == "audio"
     assert 60 <= features["tempo_bpm"] <= 160
     assert "disclaimer" in features
+    assert "extracted_pitches" in features
+    assert "remi_tokens" in features
 
 
 def test_invalid_reference_rejected() -> None:

@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AI Music Composer — Context-Aware Composition Studio</title>
+  <title>AI Music Composer — Turn Your Imagination Into Music</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
 </head>
@@ -13,33 +13,34 @@
       <div class="brand-mark" aria-hidden="true">♪</div>
       <div>
         <span class="brand-title">AI Music Composer</span>
-        <span class="brand-sub">Context-Aware LSTM Studio</span>
+        <span class="brand-sub">Decoder-Only Transformer Studio</span>
       </div>
     </div>
 
-    <nav class="nav-actions" aria-label="Workspace navigation">
-      <button type="button" id="nav-new-btn" class="btn btn-ghost btn-sm">New Composition</button>
+    <nav class="nav-actions" aria-label="Primary navigation">
+      <a href="#hero-section" class="nav-link">Home</a>
+      <a href="#workspace-section" class="nav-link active">Create Music</a>
       <button type="button" id="nav-history-btn" class="btn btn-ghost btn-sm">
         My Compositions (<span id="history-count">0</span>)
       </button>
-      <button type="button" id="nav-settings-btn" class="btn btn-ghost btn-sm">Model Info</button>
+      <button type="button" id="nav-settings-btn" class="btn btn-ghost btn-sm">Settings &amp; Models</button>
     </nav>
   </header>
 
-  <div id="info-drawer" class="drawer hidden" role="region" aria-label="Model and dataset information">
+  <div id="info-drawer" class="drawer hidden" role="region" aria-label="Model and dataset settings">
     <div class="drawer-inner">
       <div class="drawer-header">
-        <h3>Model &amp; Dataset Status</h3>
+        <h3>Registered Models &amp; Dataset Status</h3>
         <button type="button" id="close-drawer-btn" class="btn btn-ghost btn-sm">Close</button>
       </div>
       <div id="model-info-body" class="info-grid"></div>
     </div>
   </div>
 
-  <div id="history-drawer" class="drawer hidden" role="region" aria-label="Saved session compositions">
+  <div id="history-drawer" class="drawer hidden" role="region" aria-label="Session compositions">
     <div class="drawer-inner">
       <div class="drawer-header">
-        <h3>My Compositions (Current Session)</h3>
+        <h3>My Compositions</h3>
         <button type="button" id="close-history-btn" class="btn btn-ghost btn-sm">Close</button>
       </div>
       <div id="history-list" class="history-list">
@@ -48,157 +49,160 @@
     </div>
   </div>
 
-  <div class="workspace-shell">
+  <section id="hero-section" class="hero">
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <span class="hero-pill">Decoder-Only Transformer &bull; REMI Symbolic Music</span>
+        <h1>Turn Your Imagination Into Music.</h1>
+        <p>
+          Create original multi-track compositions with AI, guided by your mood,
+          musical preferences, and optional reference inspiration.
+        </p>
+      </div>
+      <div class="hero-actions">
+        <a href="#workspace-section" class="btn btn-primary">Start Composing</a>
+        <div class="status-pill" id="global-status" role="status" aria-live="polite">
+          <span class="status-dot" id="status-dot"></span>
+          <span id="status-text">Ready</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="workspace-section" class="workspace-shell">
     <div class="mode-bar">
       <div class="mode-tabs" role="tablist" aria-label="Generation modes">
-        <button
-          type="button"
-          id="tab-composer"
-          class="mode-tab active"
-          role="tab"
-          aria-selected="true"
-        >
-          Mode A: Context-Based Composer
+        <button type="button" id="tab-composer" class="mode-tab active" role="tab" aria-selected="true">
+          Context-Aware Composer
         </button>
-        <button
-          type="button"
-          id="tab-classic"
-          class="mode-tab"
-          role="tab"
-          aria-selected="false"
-        >
-          Mode B: Classic Melody Generator
+        <button type="button" id="tab-classic" class="mode-tab" role="tab" aria-selected="false">
+          Classic Melody Generator (LSTM)
         </button>
       </div>
-      <div class="status-pill" id="global-status" role="status" aria-live="polite">
-        <span class="status-dot" id="status-dot"></span>
-        <span id="status-text">Ready</span>
-      </div>
+      <button type="button" id="nav-new-btn" class="btn btn-outline btn-sm">New Composition</button>
     </div>
 
     <!-- MODE A: CONTEXT-AWARE COMPOSER -->
     <main id="mode-composer" class="workspace-grid">
-      <section class="card controls-card" aria-labelledby="composer-settings-title">
-        <h2 id="composer-settings-title" class="card-title">Composition Settings</h2>
-
+      <section class="card controls-card" aria-label="Music creation controls">
         <form id="composer-form" novalidate>
-          <div class="form-row-2">
-            <div class="field">
-              <label for="ctx-genre">Genre</label>
-              <select id="ctx-genre" name="genre">
-                <option value="Folk" selected>Folk (Dataset-Trained)</option>
-                <option value="Classical">Classical</option>
-                <option value="Jazz">Jazz</option>
-                <option value="Pop">Pop</option>
-                <option value="Cinematic">Cinematic</option>
-                <option value="Ambient">Ambient</option>
-                <option value="Electronic">Electronic</option>
-              </select>
+          <!-- SECTION 1: Music Identity -->
+          <div class="form-section">
+            <h2 class="section-heading">1. Music Identity</h2>
+            <div class="form-row-2">
+              <div class="field">
+                <label for="ctx-genre">Genre</label>
+                <select id="ctx-genre" name="genre">
+                  <option value="Folk" selected>Folk (Dataset-Trained)</option>
+                  <option value="Classical">Classical</option>
+                  <option value="Jazz">Jazz</option>
+                  <option value="Pop">Pop</option>
+                  <option value="Cinematic">Cinematic</option>
+                  <option value="Ambient">Ambient</option>
+                  <option value="Electronic">Electronic</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ctx-mood">Mood</label>
+                <select id="ctx-mood" name="mood">
+                  <option value="Calm" selected>Calm</option>
+                  <option value="Happy">Happy</option>
+                  <option value="Sad">Sad</option>
+                  <option value="Romantic">Romantic</option>
+                  <option value="Mysterious">Mysterious</option>
+                  <option value="Tense">Tense</option>
+                  <option value="Emotional">Emotional</option>
+                  <option value="Energetic">Energetic</option>
+                </select>
+              </div>
             </div>
-            <div class="field">
-              <label for="ctx-mood">Mood</label>
-              <select id="ctx-mood" name="mood">
-                <option value="Calm" selected>Calm</option>
-                <option value="Happy">Happy</option>
-                <option value="Sad">Sad</option>
-                <option value="Romantic">Romantic</option>
-                <option value="Mysterious">Mysterious</option>
-                <option value="Tense">Tense</option>
-                <option value="Energetic">Energetic</option>
-                <option value="Emotional">Emotional</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-row-2">
             <div class="field">
               <label for="ctx-situation">Situation</label>
               <select id="ctx-situation" name="situation">
                 <option value="General background music" selected>General background music</option>
                 <option value="Relaxation">Relaxation</option>
                 <option value="Study">Study</option>
-                <option value="Cafe background">Cafe background</option>
+                <option value="Cafe background">Cafe</option>
                 <option value="Gaming">Gaming</option>
                 <option value="Adventure">Adventure</option>
-                <option value="Emotional film scene">Emotional film scene</option>
                 <option value="Celebration">Celebration</option>
                 <option value="Meditation">Meditation</option>
+                <option value="Emotional film scene">Emotional film scene</option>
                 <option value="Travel">Travel</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="ctx-energy">Energy Level</label>
-              <select id="ctx-energy" name="energy">
-                <option value="Low">Low</option>
-                <option value="Medium" selected>Medium</option>
-                <option value="High">High</option>
               </select>
             </div>
           </div>
 
-          <div class="form-row-2">
+          <!-- SECTION 2: Musical Controls -->
+          <div class="form-section">
+            <h2 class="section-heading">2. Musical Controls</h2>
             <div class="field">
-              <label for="ctx-complexity">Musical Complexity</label>
-              <select id="ctx-complexity" name="complexity">
-                <option value="Simple">Simple</option>
-                <option value="Moderate" selected>Moderate</option>
-                <option value="Complex">Complex</option>
-              </select>
+              <div class="label-row">
+                <label for="ctx-tempo">Tempo</label>
+                <span class="value-badge" id="ctx-tempo-val">105 BPM</span>
+              </div>
+              <input type="range" id="ctx-tempo" min="60" max="160" step="2" value="105" />
             </div>
+
+            <div class="form-row-2">
+              <div class="field">
+                <label for="ctx-energy">Energy</label>
+                <select id="ctx-energy" name="energy">
+                  <option value="Low">Low</option>
+                  <option value="Medium" selected>Medium</option>
+                  <option value="High">High</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="ctx-complexity">Complexity</label>
+                <select id="ctx-complexity" name="complexity">
+                  <option value="Simple">Simple</option>
+                  <option value="Moderate" selected>Moderate</option>
+                  <option value="Complex">Complex</option>
+                </select>
+              </div>
+            </div>
+
             <div class="field">
               <label for="ctx-duration">Duration (seconds)</label>
               <div class="duration-row">
                 <select id="ctx-duration-preset">
-                  <option value="15">15s</option>
-                  <option value="30" selected>30s</option>
-                  <option value="60">60s</option>
+                  <option value="15">15 seconds</option>
+                  <option value="30" selected>30 seconds</option>
+                  <option value="60">60 seconds</option>
                   <option value="custom">Custom</option>
                 </select>
-                <input
-                  type="number"
-                  id="ctx-duration"
-                  min="10"
-                  max="180"
-                  value="30"
-                  aria-label="Custom duration in seconds"
-                />
+                <input type="number" id="ctx-duration" min="10" max="180" value="30" aria-label="Custom duration" />
               </div>
             </div>
           </div>
 
-          <div class="field">
-            <div class="label-row">
-              <label for="ctx-tempo">Tempo (BPM)</label>
-              <span class="value-badge" id="ctx-tempo-val">105 BPM</span>
-            </div>
-            <input type="range" id="ctx-tempo" min="60" max="160" step="2" value="105" />
-          </div>
-
-          <div class="field">
-            <span class="field-label">Instruments</span>
+          <!-- SECTION 3: Instrument Selection -->
+          <div class="form-section">
+            <h2 class="section-heading">3. Instrument Selection</h2>
             <div class="chip-group" id="ctx-instruments">
               <label class="chip"><input type="checkbox" value="Piano" checked /> Piano</label>
               <label class="chip"><input type="checkbox" value="Guitar" /> Guitar</label>
               <label class="chip"><input type="checkbox" value="Strings" checked /> Strings</label>
-              <label class="chip"><input type="checkbox" value="Synthesizer" /> Synthesizer</label>
+              <label class="chip"><input type="checkbox" value="Synthesizer" /> Synth</label>
               <label class="chip"><input type="checkbox" value="Bass" checked /> Bass</label>
               <label class="chip"><input type="checkbox" value="Percussion" /> Percussion</label>
             </div>
           </div>
 
-          <!-- Optional Reference Section -->
-          <div class="reference-box">
+          <!-- SECTION 4: Reference Music (Optional) -->
+          <div class="form-section reference-box">
             <div class="ref-header">
               <label class="toggle-label">
                 <input type="checkbox" id="use-reference-toggle" />
-                <span>Use Reference Music <span class="badge-optional">Optional</span></span>
+                <span>4. Reference Music <span class="badge-optional">Optional</span></span>
               </label>
             </div>
 
             <div id="reference-panel" class="ref-panel hidden">
               <p class="helper-text">
-                Upload a MIDI, MP3, or WAV file to extract tempo, energy, and harmonic profile.
-                Generation works without any upload.
+                Upload MIDI, MP3, or WAV. Extracted note events condition the Transformer directly.
+                Leave unchecked to compose without a reference.
               </p>
               <div class="ref-upload-row">
                 <input type="file" id="ref-file-input" accept=".mid,.midi,.mp3,.wav" />
@@ -210,6 +214,16 @@
                 </button>
               </div>
               <div id="ref-analysis-result" class="ref-result hidden"></div>
+
+              <div id="ref-mode-group" class="field hidden" style="margin-top:0.65rem;">
+                <label for="ref-mode">Reference Generation Mode</label>
+                <select id="ref-mode">
+                  <option value="inspired" selected>Mode A: Reference-Inspired Composition</option>
+                  <option value="continuation">Mode B: Reference-Based Continuation</option>
+                  <option value="variation">Mode C: Motif-Based Variation</option>
+                </select>
+              </div>
+
               <div id="ref-similarity-opts" class="similarity-grid hidden">
                 <label><input type="checkbox" id="sim-tempo" checked /> Similar Tempo</label>
                 <label><input type="checkbox" id="sim-harmony" checked /> Similar Harmony</label>
@@ -225,18 +239,21 @@
         </form>
       </section>
 
-      <!-- RIGHT PANEL: COMPOSITION WORKSPACE -->
-      <section class="card output-card" aria-labelledby="composer-output-title">
+      <!-- RIGHT PANEL: GENERATED COMPOSITION WORKSPACE -->
+      <section class="card output-card" aria-label="Generated composition workspace">
         <div class="card-header-row">
-          <h2 id="composer-output-title" class="card-title">Composition Workspace</h2>
+          <div>
+            <h2 id="comp-title" class="card-title" style="margin-bottom:0;">Composition Workspace</h2>
+            <span id="comp-subtitle" class="muted" style="font-size:0.8rem;"></span>
+          </div>
           <span id="comp-id-badge" class="mono-badge hidden"></span>
         </div>
 
         <div id="comp-empty-state" class="empty-state">
           <p>
-            Select your musical context on the left and click
-            <strong>Generate Composition</strong> to create a multi-track MIDI arrangement
-            (Melody, Chords, Bass, and optional Percussion).
+            Configure your musical preferences on the left and click
+            <strong>Generate Composition</strong> to synthesize a multi-track arrangement
+            with Melody, Chords, and Bass.
           </p>
         </div>
 
@@ -247,6 +264,7 @@
             <div class="meta-chip"><span class="meta-k">Duration</span><span id="comp-duration">-</span></div>
             <div class="meta-chip"><span class="meta-k">Model</span><span id="comp-model">-</span></div>
             <div class="meta-chip"><span class="meta-k">Tracks</span><span id="comp-tracks">-</span></div>
+            <div class="meta-chip"><span class="meta-k">Novelty</span><span id="comp-novelty">-</span></div>
           </div>
 
           <div id="limitations-banner" class="notice-banner hidden"></div>
@@ -258,14 +276,22 @@
             <span class="toolbar-sep" aria-hidden="true"></span>
             <button type="button" id="regen-melody-btn" class="btn btn-outline btn-sm">Regenerate Melody</button>
             <button type="button" id="regen-chords-btn" class="btn btn-outline btn-sm">Regenerate Chords</button>
+            <button type="button" id="regen-bass-btn" class="btn btn-outline btn-sm">Regenerate Bass</button>
             <button type="button" id="new-variation-btn" class="btn btn-outline btn-sm">New Variation</button>
             <button type="button" id="comp-download-btn" class="btn btn-success btn-sm">Download MIDI</button>
+          </div>
+
+          <div class="track-toggles">
+            <span class="muted" style="font-size:0.78rem;">Playback Tracks:</span>
+            <label class="chip"><input type="checkbox" id="play-track-melody" checked /> Melody</label>
+            <label class="chip"><input type="checkbox" id="play-track-chords" checked /> Chords</label>
+            <label class="chip"><input type="checkbox" id="play-track-bass" checked /> Bass</label>
           </div>
 
           <div class="timeline-card">
             <div class="timeline-header">
               <span>Multi-Track Piano Roll Timeline</span>
-              <span id="timeline-legend" class="muted">Melody &bull; Chords &bull; Bass</span>
+              <span class="muted">Melody &bull; Chords &bull; Bass</span>
             </div>
             <canvas id="timeline-canvas" width="760" height="250"></canvas>
           </div>
@@ -283,8 +309,8 @@
 
     <!-- MODE B: LEGACY MELODY GENERATOR (PRESERVED) -->
     <main id="mode-classic" class="workspace-grid hidden">
-      <section class="card controls-card" aria-labelledby="classic-controls-title">
-        <h2 id="classic-controls-title" class="card-title">Classic Melody Controls</h2>
+      <section class="card controls-card" aria-label="Classic melody controls">
+        <h2 class="card-title">Classic Melody Controls (Baseline LSTM)</h2>
         <form id="classic-form" novalidate>
           <div class="field">
             <div class="label-row">
@@ -313,10 +339,10 @@
         </form>
       </section>
 
-      <section class="card output-card" aria-labelledby="classic-output-title">
-        <h2 id="classic-output-title" class="card-title">Generated Melody Preview</h2>
+      <section class="card output-card" aria-label="Classic melody preview">
+        <h2 class="card-title">Generated Melody Preview</h2>
         <div id="classic-empty" class="empty-state">
-          <p>Click <strong>Generate Melody</strong> to generate a monophonic sequence with the baseline LSTM.</p>
+          <p>Click <strong>Generate Melody</strong> to synthesize a monophonic sequence with the baseline LSTM.</p>
         </div>
         <div id="classic-result" class="hidden">
           <div class="meta-strip">

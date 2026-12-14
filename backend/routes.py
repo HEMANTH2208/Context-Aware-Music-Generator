@@ -77,6 +77,27 @@ def health_check() -> tuple[Any, int]:
     return jsonify(payload), 200
 
 
+@api_bp.route("/api/ready", methods=["GET"])
+def readiness_check() -> tuple[Any, int]:
+    """Readiness probe verifying required model artifacts are loaded."""
+    comp_manager = _get_composition_manager()
+    composer_ready = comp_manager is not None and comp_manager.generator is not None
+    if not composer_ready:
+        return (
+            jsonify({"ready": False, "reason": "Primary music model is not loaded."}),
+            503,
+        )
+    return (
+        jsonify(
+            {
+                "ready": True,
+                "active_model_id": comp_manager.generator.model_id,
+            }
+        ),
+        200,
+    )
+
+
 @api_bp.route("/api/options", methods=["GET"])
 def options_endpoint() -> tuple[Any, int]:
     """Return supported context options, bounds, and registered model metadata."""
@@ -92,6 +113,7 @@ def options_endpoint() -> tuple[Any, int]:
     return jsonify(payload), 200
 
 
+@api_bp.route("/api/reference/upload", methods=["POST"])
 @api_bp.route("/api/reference/analyze", methods=["POST"])
 def analyze_reference_endpoint() -> tuple[Any, int]:
     """Analyze an optional uploaded MIDI, MP3, or WAV reference file."""
@@ -155,6 +177,7 @@ def create_composition_endpoint() -> tuple[Any, int]:
             temperature=data.get("temperature"),
             random_seed=data.get("random_seed"),
             reference_features=data.get("reference_features"),
+            reference_mode=data.get("reference_mode", "inspired"),
             similarity_options=data.get("similarity_options"),
         )
         return jsonify({"success": True, "composition": state.to_api_dict()}), 201
@@ -225,6 +248,27 @@ def regenerate_chords_endpoint(composition_id: str) -> tuple[Any, int]:
     except Exception:
         logger.exception("Error regenerating chords.")
         return jsonify({"success": False, "error": "Failed to regenerate chords."}), 500
+
+
+@api_bp.route("/api/compositions/<composition_id>/regenerate-bass", methods=["POST"])
+def regenerate_bass_endpoint(composition_id: str) -> tuple[Any, int]:
+    """Regenerate only the bass track while preserving melody and chords."""
+    comp_manager = _get_composition_manager()
+    if comp_manager is None:
+        return jsonify({"success": False, "error": "Composer unavailable."}), 503
+
+    data = request.get_json(silent=True) or {}
+    try:
+        state = comp_manager.regenerate_bass(
+            composition_id=composition_id,
+            energy=data.get("energy"),
+        )
+        return jsonify({"success": True, "composition": state.to_api_dict()}), 200
+    except KeyError as exc:
+        return jsonify({"success": False, "error": str(exc)}), 404
+    except Exception:
+        logger.exception("Error regenerating bass.")
+        return jsonify({"success": False, "error": "Failed to regenerate bass."}), 500
 
 
 @api_bp.route("/api/compositions/<composition_id>/variation", methods=["POST"])

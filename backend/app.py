@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
 
 from backend.routes import api_bp
 from composition.composition_manager import CompositionManager
@@ -43,8 +44,20 @@ def create_app(
         template_folder=str(TEMPLATES_DIR),
         static_folder=str(STATIC_DIR),
     )
+    app.config["SECRET_KEY"] = os.environ.get("SECRET_KEY", "dev-only-change-in-production")
     app.config["OUTPUTS_DIR"] = outputs_dir
     app.config["MAX_CONTENT_LENGTH"] = MAX_REFERENCE_FILE_BYTES
+    allowed_origins = os.environ.get("ALLOWED_ORIGINS", "")
+
+    @app.after_request
+    def apply_security_headers(response: Any) -> Any:
+        origin = request.headers.get("Origin", "")
+        if allowed_origins and origin in [o.strip() for o in allowed_origins.split(",") if o.strip()]:
+            response.headers["Access-Control-Allow-Origin"] = origin
+            response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+            response.headers["Access-Control-Allow-Methods"] = "GET, POST, PATCH, OPTIONS"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        return response
 
     if generator is not None:
         app.config["MUSIC_GENERATOR"] = generator

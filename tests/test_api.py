@@ -153,6 +153,10 @@ def test_composer_endpoints_and_options(tmp_path: Path, monkeypatch) -> None:
     assert opts_res.status_code == 200
     assert "Folk" in opts_res.get_json()["genres"]
 
+    ready_res = client.get("/api/ready")
+    assert ready_res.status_code == 200
+    assert ready_res.get_json()["ready"] is True
+
     comp_res = client.post(
         "/api/compositions",
         json={
@@ -174,6 +178,9 @@ def test_composer_endpoints_and_options(tmp_path: Path, monkeypatch) -> None:
 
     regen_ch = client.post(f"/api/compositions/{comp_id}/regenerate-chords", json={})
     assert regen_ch.status_code == 200
+
+    regen_bass = client.post(f"/api/compositions/{comp_id}/regenerate-bass", json={})
+    assert regen_bass.status_code == 200
 
     patch_res = client.patch(f"/api/compositions/{comp_id}", json={"tempo": 100})
     assert patch_res.status_code == 200
