@@ -17,18 +17,22 @@ GM_PROGRAMS: dict[str, int] = {
 def resolve_instrument_assignments(
     selected_instruments: list[str],
 ) -> dict[str, Any]:
-    """Assign concrete GM programs to Melody, Chords, Bass, and optional Percussion."""
+    """Assign GM programs strictly from user-selected instruments."""
     normalized = [inst.strip().title() for inst in selected_instruments if inst.strip()]
     use_percussion = "Percussion" in normalized
+    use_bass = "Bass" in normalized
     melodic = [inst for inst in normalized if inst in GM_PROGRAMS and inst != "Bass"]
 
+    if not melodic and not use_bass:
+        melodic = ["Piano"]
+
     melody_inst = melodic[0] if melodic else "Piano"
-    chords_inst = melodic[1] if len(melodic) > 1 else ("Strings" if melody_inst != "Strings" else "Piano")
-    bass_inst = "Bass"
+    chords_inst = melodic[1] if len(melodic) > 1 else melody_inst
 
     return {
-        "melody": {"name": melody_inst, "program": GM_PROGRAMS[melody_inst]},
-        "chords": {"name": chords_inst, "program": GM_PROGRAMS[chords_inst]},
-        "bass": {"name": bass_inst, "program": GM_PROGRAMS[bass_inst]},
+        "selected": normalized,
+        "melody": {"name": melody_inst, "program": GM_PROGRAMS[melody_inst], "enabled": True},
+        "chords": {"name": chords_inst, "program": GM_PROGRAMS[chords_inst], "enabled": True},
+        "bass": {"name": "Bass", "program": GM_PROGRAMS["Bass"], "enabled": use_bass},
         "percussion": {"enabled": use_percussion},
     }

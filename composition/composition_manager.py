@@ -196,13 +196,17 @@ class CompositionManager:
             if nov["passed"] and qual["passed"]:
                 break
 
-        bass_events = generate_bass_line(
-            chord_events=chord_events,
-            tempo_bpm=plan.tempo_bpm,
-            energy=plan.energy,
-            velocity=plan.dynamics_velocity,
-        )
         assignments = resolve_instrument_assignments(plan.instruments)
+        bass_events = (
+            generate_bass_line(
+                chord_events=chord_events,
+                tempo_bpm=plan.tempo_bpm,
+                energy=plan.energy,
+                velocity=plan.dynamics_velocity,
+            )
+            if assignments["bass"]["enabled"]
+            else []
+        )
 
         comp_id = uuid.uuid4().hex[:12]
         title = f"{plan.mood} {plan.genre} in {plan.suggested_key}"
@@ -272,11 +276,15 @@ class CompositionManager:
         state = self.get_composition(composition_id)
         new_chords = generate_chord_progression(state.context_plan, seed=random_seed)
         state.chord_events = new_chords
-        state.bass_events = generate_bass_line(
-            chord_events=new_chords,
-            tempo_bpm=state.context_plan.tempo_bpm,
-            energy=state.context_plan.energy,
-            velocity=state.context_plan.dynamics_velocity,
+        state.bass_events = (
+            generate_bass_line(
+                chord_events=new_chords,
+                tempo_bpm=state.context_plan.tempo_bpm,
+                energy=state.context_plan.energy,
+                velocity=state.context_plan.dynamics_velocity,
+            )
+            if state.instrument_assignments.get("bass", {}).get("enabled", False)
+            else []
         )
         if preserve_melody:
             scale_pcs = get_scale_pitch_classes(state.context_plan.suggested_key)
@@ -351,11 +359,15 @@ class CompositionManager:
         state.instrument_assignments = resolve_instrument_assignments(
             updated_plan.instruments
         )
-        state.bass_events = generate_bass_line(
-            chord_events=state.chord_events,
-            tempo_bpm=updated_plan.tempo_bpm,
-            energy=updated_plan.energy,
-            velocity=updated_plan.dynamics_velocity,
+        state.bass_events = (
+            generate_bass_line(
+                chord_events=state.chord_events,
+                tempo_bpm=updated_plan.tempo_bpm,
+                energy=updated_plan.energy,
+                velocity=updated_plan.dynamics_velocity,
+            )
+            if state.instrument_assignments["bass"]["enabled"]
+            else []
         )
         self._export_state_midi(state)
         return state

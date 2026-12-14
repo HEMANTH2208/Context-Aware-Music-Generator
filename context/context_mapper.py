@@ -305,7 +305,7 @@ def map_context_to_music(
     if resolved_genre not in DATASET_LEARNED_GENRES:
         limitations.append(
             f"Genre '{resolved_genre}' is shaped via rule-based harmony, tempo, and instrumentation; "
-            "the underlying LSTM was trained on the Nottingham Folk MIDI dataset."
+            "the underlying neural model was trained on the Nottingham Folk MIDI dataset."
         )
     limitations.append(
         f"Mood '{resolved_mood}' and situation '{resolved_situation}' are mapped via "

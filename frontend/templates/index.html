@@ -13,18 +13,22 @@
       <div class="brand-mark" aria-hidden="true">♪</div>
       <div>
         <span class="brand-title">AI Music Composer</span>
-        <span class="brand-sub">Decoder-Only Transformer Studio</span>
+        <span class="brand-sub">Turn Your Imagination Into Music &bull; Decoder-Only Transformer</span>
       </div>
     </div>
 
-    <nav class="nav-actions" aria-label="Primary navigation">
-      <a href="#hero-section" class="nav-link">Home</a>
-      <a href="#workspace-section" class="nav-link active">Create Music</a>
-      <button type="button" id="nav-history-btn" class="btn btn-ghost btn-sm">
-        My Compositions (<span id="history-count">0</span>)
-      </button>
-      <button type="button" id="nav-settings-btn" class="btn btn-ghost btn-sm">Settings &amp; Models</button>
-    </nav>
+    <div class="nav-right">
+      <div class="status-pill" id="global-status" role="status" aria-live="polite">
+        <span class="status-dot" id="status-dot"></span>
+        <span id="status-text">Ready</span>
+      </div>
+      <nav class="nav-actions" aria-label="Primary navigation">
+        <button type="button" id="nav-history-btn" class="btn btn-ghost btn-sm">
+          Saved (<span id="history-count">0</span>)
+        </button>
+        <button type="button" id="nav-settings-btn" class="btn btn-ghost btn-sm">Models</button>
+      </nav>
+    </div>
   </header>
 
   <div id="info-drawer" class="drawer hidden" role="region" aria-label="Model and dataset settings">
@@ -49,26 +53,6 @@
     </div>
   </div>
 
-  <section id="hero-section" class="hero">
-    <div class="hero-inner">
-      <div class="hero-copy">
-        <span class="hero-pill">Decoder-Only Transformer &bull; REMI Symbolic Music</span>
-        <h1>Turn Your Imagination Into Music.</h1>
-        <p>
-          Create original multi-track compositions with AI, guided by your mood,
-          musical preferences, and optional reference inspiration.
-        </p>
-      </div>
-      <div class="hero-actions">
-        <a href="#workspace-section" class="btn btn-primary">Start Composing</a>
-        <div class="status-pill" id="global-status" role="status" aria-live="polite">
-          <span class="status-dot" id="status-dot"></span>
-          <span id="status-text">Ready</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <div id="workspace-section" class="workspace-shell">
     <div class="mode-bar">
       <div class="mode-tabs" role="tablist" aria-label="Generation modes">
@@ -89,11 +73,11 @@
           <!-- SECTION 1: Music Identity -->
           <div class="form-section">
             <h2 class="section-heading">1. Music Identity</h2>
-            <div class="form-row-2">
+            <div class="form-row-3">
               <div class="field">
                 <label for="ctx-genre">Genre</label>
                 <select id="ctx-genre" name="genre">
-                  <option value="Folk" selected>Folk (Dataset-Trained)</option>
+                  <option value="Folk" selected>Folk</option>
                   <option value="Classical">Classical</option>
                   <option value="Jazz">Jazz</option>
                   <option value="Pop">Pop</option>
@@ -115,21 +99,21 @@
                   <option value="Energetic">Energetic</option>
                 </select>
               </div>
-            </div>
-            <div class="field">
-              <label for="ctx-situation">Situation</label>
-              <select id="ctx-situation" name="situation">
-                <option value="General background music" selected>General background music</option>
-                <option value="Relaxation">Relaxation</option>
-                <option value="Study">Study</option>
-                <option value="Cafe background">Cafe</option>
-                <option value="Gaming">Gaming</option>
-                <option value="Adventure">Adventure</option>
-                <option value="Celebration">Celebration</option>
-                <option value="Meditation">Meditation</option>
-                <option value="Emotional film scene">Emotional film scene</option>
-                <option value="Travel">Travel</option>
-              </select>
+              <div class="field">
+                <label for="ctx-situation">Situation</label>
+                <select id="ctx-situation" name="situation">
+                  <option value="General background music" selected>Background</option>
+                  <option value="Relaxation">Relaxation</option>
+                  <option value="Study">Study</option>
+                  <option value="Cafe background">Cafe</option>
+                  <option value="Gaming">Gaming</option>
+                  <option value="Adventure">Adventure</option>
+                  <option value="Celebration">Celebration</option>
+                  <option value="Meditation">Meditation</option>
+                  <option value="Emotional film scene">Film Scene</option>
+                  <option value="Travel">Travel</option>
+                </select>
+              </div>
             </div>
           </div>
 
@@ -144,7 +128,7 @@
               <input type="range" id="ctx-tempo" min="60" max="160" step="2" value="105" />
             </div>
 
-            <div class="form-row-2">
+            <div class="form-row-3">
               <div class="field">
                 <label for="ctx-energy">Energy</label>
                 <select id="ctx-energy" name="energy">
@@ -161,18 +145,17 @@
                   <option value="Complex">Complex</option>
                 </select>
               </div>
-            </div>
-
-            <div class="field">
-              <label for="ctx-duration">Duration (seconds)</label>
-              <div class="duration-row">
-                <select id="ctx-duration-preset">
-                  <option value="15">15 seconds</option>
-                  <option value="30" selected>30 seconds</option>
-                  <option value="60">60 seconds</option>
-                  <option value="custom">Custom</option>
-                </select>
-                <input type="number" id="ctx-duration" min="10" max="180" value="30" aria-label="Custom duration" />
+              <div class="field">
+                <label for="ctx-duration">Duration (s)</label>
+                <div class="duration-row">
+                  <select id="ctx-duration-preset">
+                    <option value="15">15s</option>
+                    <option value="30" selected>30s</option>
+                    <option value="60">60s</option>
+                    <option value="custom">Custom</option>
+                  </select>
+                  <input type="number" id="ctx-duration" min="10" max="180" value="30" aria-label="Custom duration" />
+                </div>
               </div>
             </div>
           </div>
@@ -185,7 +168,7 @@
               <label class="chip"><input type="checkbox" value="Guitar" /> Guitar</label>
               <label class="chip"><input type="checkbox" value="Strings" checked /> Strings</label>
               <label class="chip"><input type="checkbox" value="Synthesizer" /> Synth</label>
-              <label class="chip"><input type="checkbox" value="Bass" checked /> Bass</label>
+              <label class="chip"><input type="checkbox" value="Bass" /> Bass</label>
               <label class="chip"><input type="checkbox" value="Percussion" /> Percussion</label>
             </div>
           </div>
@@ -201,13 +184,12 @@
 
             <div id="reference-panel" class="ref-panel hidden">
               <p class="helper-text">
-                Upload MIDI, MP3, or WAV. Extracted note events condition the Transformer directly.
-                Leave unchecked to compose without a reference.
+                Upload MIDI, MP3, or WAV to condition the Transformer on actual note events.
               </p>
               <div class="ref-upload-row">
                 <input type="file" id="ref-file-input" accept=".mid,.midi,.mp3,.wav" />
                 <button type="button" id="analyze-ref-btn" class="btn btn-outline btn-sm">
-                  Analyze Reference
+                  Analyze
                 </button>
                 <button type="button" id="remove-ref-btn" class="btn btn-ghost btn-sm hidden">
                   Remove
@@ -215,12 +197,12 @@
               </div>
               <div id="ref-analysis-result" class="ref-result hidden"></div>
 
-              <div id="ref-mode-group" class="field hidden" style="margin-top:0.65rem;">
-                <label for="ref-mode">Reference Generation Mode</label>
+              <div id="ref-mode-group" class="field hidden" style="margin-top:0.45rem;">
+                <label for="ref-mode">Reference Mode</label>
                 <select id="ref-mode">
-                  <option value="inspired" selected>Mode A: Reference-Inspired Composition</option>
-                  <option value="continuation">Mode B: Reference-Based Continuation</option>
-                  <option value="variation">Mode C: Motif-Based Variation</option>
+                  <option value="inspired" selected>Reference-Inspired Composition</option>
+                  <option value="continuation">Reference-Based Continuation</option>
+                  <option value="variation">Motif-Based Variation</option>
                 </select>
               </div>
 
@@ -244,7 +226,7 @@
         <div class="card-header-row">
           <div>
             <h2 id="comp-title" class="card-title" style="margin-bottom:0;">Composition Workspace</h2>
-            <span id="comp-subtitle" class="muted" style="font-size:0.8rem;"></span>
+            <span id="comp-subtitle" class="muted" style="font-size:0.78rem;"></span>
           </div>
           <span id="comp-id-badge" class="mono-badge hidden"></span>
         </div>
@@ -252,8 +234,7 @@
         <div id="comp-empty-state" class="empty-state">
           <p>
             Configure your musical preferences on the left and click
-            <strong>Generate Composition</strong> to synthesize a multi-track arrangement
-            with Melody, Chords, and Bass.
+            <strong>Generate Composition</strong> to synthesize a multi-track arrangement.
           </p>
         </div>
 
@@ -263,7 +244,7 @@
             <div class="meta-chip"><span class="meta-k">Tempo</span><span id="comp-tempo">-</span></div>
             <div class="meta-chip"><span class="meta-k">Duration</span><span id="comp-duration">-</span></div>
             <div class="meta-chip"><span class="meta-k">Model</span><span id="comp-model">-</span></div>
-            <div class="meta-chip"><span class="meta-k">Tracks</span><span id="comp-tracks">-</span></div>
+            <div class="meta-chip"><span class="meta-k">Instruments</span><span id="comp-tracks">-</span></div>
             <div class="meta-chip"><span class="meta-k">Novelty</span><span id="comp-novelty">-</span></div>
           </div>
 
@@ -274,26 +255,27 @@
             <button type="button" id="comp-pause-btn" class="btn btn-outline btn-sm" disabled>Pause</button>
             <button type="button" id="comp-stop-btn" class="btn btn-ghost btn-sm" disabled>Stop</button>
             <span class="toolbar-sep" aria-hidden="true"></span>
-            <button type="button" id="regen-melody-btn" class="btn btn-outline btn-sm">Regenerate Melody</button>
-            <button type="button" id="regen-chords-btn" class="btn btn-outline btn-sm">Regenerate Chords</button>
-            <button type="button" id="regen-bass-btn" class="btn btn-outline btn-sm">Regenerate Bass</button>
-            <button type="button" id="new-variation-btn" class="btn btn-outline btn-sm">New Variation</button>
+            <button type="button" id="regen-melody-btn" class="btn btn-outline btn-sm">Regen Melody</button>
+            <button type="button" id="regen-chords-btn" class="btn btn-outline btn-sm">Regen Chords</button>
+            <button type="button" id="regen-bass-btn" class="btn btn-outline btn-sm">Regen Bass</button>
+            <button type="button" id="new-variation-btn" class="btn btn-outline btn-sm">Variation</button>
             <button type="button" id="comp-download-btn" class="btn btn-success btn-sm">Download MIDI</button>
           </div>
 
           <div class="track-toggles">
-            <span class="muted" style="font-size:0.78rem;">Playback Tracks:</span>
+            <span class="muted" style="font-size:0.78rem;">Playback:</span>
             <label class="chip"><input type="checkbox" id="play-track-melody" checked /> Melody</label>
             <label class="chip"><input type="checkbox" id="play-track-chords" checked /> Chords</label>
-            <label class="chip"><input type="checkbox" id="play-track-bass" checked /> Bass</label>
+            <label class="chip" id="play-bass-wrap"><input type="checkbox" id="play-track-bass" checked /> Bass</label>
+            <label class="chip hidden" id="play-perc-wrap"><input type="checkbox" id="play-track-perc" checked /> Drums</label>
           </div>
 
           <div class="timeline-card">
             <div class="timeline-header">
               <span>Multi-Track Piano Roll Timeline</span>
-              <span class="muted">Melody &bull; Chords &bull; Bass</span>
+              <span id="timeline-legend" class="muted">Melody &bull; Chords &bull; Bass</span>
             </div>
-            <canvas id="timeline-canvas" width="760" height="250"></canvas>
+            <canvas id="timeline-canvas" width="760" height="195"></canvas>
           </div>
 
           <div class="chord-strip-box">

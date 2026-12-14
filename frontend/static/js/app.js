@@ -73,6 +73,10 @@
   const playTrackMelody = document.getElementById("play-track-melody");
   const playTrackChords = document.getElementById("play-track-chords");
   const playTrackBass = document.getElementById("play-track-bass");
+  const playBassWrap = document.getElementById("play-bass-wrap");
+  const playPercWrap = document.getElementById("play-perc-wrap");
+  const playTrackPerc = document.getElementById("play-track-perc");
+  const timelineLegend = document.getElementById("timeline-legend");
 
   // Mode B (Classic) Controls
   const classicForm = document.getElementById("classic-form");
@@ -163,15 +167,20 @@
     ctx.clearRect(0, 0, w, h);
 
     const totalSec = Math.max(Number(comp.duration_seconds) || 30, 1);
-    const labelW = 74;
+    const labelW = 68;
     const plotW = w - labelW - 12;
-    const laneH = (h - 24) / 3;
-
-    const lanes = [
-      { name: "Melody", y: 12 },
-      { name: "Chords", y: 12 + laneH },
-      { name: "Bass", y: 12 + laneH * 2 },
-    ];
+    const hasBass = (comp.bass_events || []).length > 0;
+    const lanes = hasBass
+      ? [
+          { name: "Melody", y: 10 },
+          { name: "Chords", y: 10 + (h - 20) / 3 },
+          { name: "Bass", y: 10 + ((h - 20) / 3) * 2 },
+        ]
+      : [
+          { name: "Melody", y: 10 },
+          { name: "Chords", y: 10 + (h - 20) / 2 },
+        ];
+    const laneH = (h - 20) / lanes.length;
 
     ctx.font = "600 11px Inter, -apple-system, sans-serif";
     lanes.forEach((lane, idx) => {
@@ -219,14 +228,16 @@
       ctx.fillText(ch.symbol, x + 5, lanes[1].y + laneH / 2 + 4);
     }
 
-    ctx.fillStyle = "#16A34A";
-    for (const bv of comp.bass_events || []) {
-      if (bv.is_rest || bv.pitch == null) continue;
-      const x = labelW + (bv.start_time / totalSec) * plotW;
-      const bw = Math.max(4, (bv.duration / totalSec) * plotW);
-      const norm = Math.max(0, Math.min(1, (bv.pitch - 34) / 20));
-      const by = lanes[2].y + laneH - 10 - norm * (laneH - 18);
-      ctx.fillRect(x, by, bw, 7);
+    if (hasBass) {
+      ctx.fillStyle = "#16A34A";
+      for (const bv of comp.bass_events || []) {
+        if (bv.is_rest || bv.pitch == null) continue;
+        const x = labelW + (bv.start_time / totalSec) * plotW;
+        const bw = Math.max(4, (bv.duration / totalSec) * plotW);
+        const norm = Math.max(0, Math.min(1, (bv.pitch - 34) / 20));
+        const by = lanes[2].y + laneH - 10 - norm * (laneH - 18);
+        ctx.fillRect(x, by, bw, 7);
+      }
     }
   }
 
@@ -245,13 +256,21 @@
     compDuration.textContent = `${comp.duration_seconds}s`;
     compModel.textContent = comp.model_id;
 
-    const instNames = [
+    const hasBass = Boolean(comp.instruments?.bass?.enabled && (comp.bass_events || []).length > 0);
+    const hasPerc = Boolean(comp.instruments?.percussion?.enabled);
+
+    const selectedInsts = comp.instruments?.selected || [
       comp.instruments?.melody?.name,
       comp.instruments?.chords?.name,
-      comp.instruments?.bass?.name,
-      comp.instruments?.percussion?.enabled ? "Percussion" : null,
+      hasBass ? "Bass" : null,
+      hasPerc ? "Percussion" : null,
     ].filter(Boolean);
-    compTracks.textContent = instNames.join(", ");
+    compTracks.textContent = selectedInsts.join(", ");
+
+    playBassWrap.classList.toggle("hidden", !hasBass);
+    regenBassBtn.classList.toggle("hidden", !hasBass);
+    playPercWrap.classList.toggle("hidden", !hasPerc);
+    timelineLegend.textContent = hasBass ? "Melody • Chords • Bass" : "Melody • Chords";
 
     if (comp.novelty_report) {
       compNovelty.textContent = `${Math.round(comp.novelty_report.novelty_score * 100)}%`;
@@ -308,6 +327,19 @@
     }
   }
 
+  function createInstrumentSynth(instName, isPoly) {
+    const profiles = {
+      Piano: { oscillator: { type: "triangle" }, envelope: { attack: 0.015, decay: 0.25, sustain: 0.3, release: 0.35 } },
+      Guitar: { oscillator: { type: "fatsawtooth" }, envelope: { attack: 0.008, decay: 0.18, sustain: 0.12, release: 0.2 } },
+      Strings: { oscillator: { type: "sawtooth" }, envelope: { attack: 0.18, decay: 0.2, sustain: 0.65, release: 0.55 } },
+      Synthesizer: { oscillator: { type: "square" }, envelope: { attack: 0.02, decay: 0.15, sustain: 0.5, release: 0.25 } },
+    };
+    const cfg = profiles[instName] || profiles.Piano;
+    return isPoly
+      ? new Tone.PolySynth(Tone.Synth, cfg).toDestination()
+      : new Tone.Synth(cfg).toDestination();
+  }
+
   async function startCompositionPlayback() {
     if (!currentComposition) return;
     if (typeof Tone === "undefined") {
@@ -328,17 +360,16 @@
     await Tone.start();
     Tone.Transport.bpm.value = currentComposition.tempo;
 
-    const melSynth = new Tone.Synth({
-      oscillator: { type: "triangle" },
-      envelope: { attack: 0.02, decay: 0.1, sustain: 0.45, release: 0.2 },
-    }).toDestination();
+    const melName = currentComposition.instruments?.melody?.name || "Piano";
+    const chordName = currentComposition.instruments?.chords?.name || "Strings";
+    const hasBass = Boolean(currentComposition.instruments?.bass?.enabled && (currentComposition.bass_events || []).length > 0);
+    const hasPerc = Boolean(currentComposition.instruments?.percussion?.enabled);
+
+    const melSynth = createInstrumentSynth(melName, false);
     melSynth.volume.value = -4;
 
-    const chordSynth = new Tone.PolySynth(Tone.Synth, {
-      oscillator: { type: "sine" },
-      envelope: { attack: 0.05, decay: 0.2, sustain: 0.5, release: 0.4 },
-    }).toDestination();
-    chordSynth.volume.value = -12;
+    const chordSynth = createInstrumentSynth(chordName, true);
+    chordSynth.volume.value = -13;
 
     const bassSynth = new Tone.MonoSynth({
       oscillator: { type: "triangle" },
@@ -346,7 +377,10 @@
     }).toDestination();
     bassSynth.volume.value = -8;
 
-    activeSynths = [melSynth, chordSynth, bassSynth];
+    const kickSynth = new Tone.MembraneSynth().toDestination();
+    kickSynth.volume.value = -10;
+
+    activeSynths = [melSynth, chordSynth, bassSynth, kickSynth];
 
     let maxEnd = 0;
     const offset = 0.05;
@@ -372,13 +406,23 @@
       }
     }
 
-    if (playTrackBass.checked) {
+    if (hasBass && playTrackBass.checked) {
       for (const bv of currentComposition.bass_events || []) {
         const end = bv.start_time + bv.duration;
         if (end > maxEnd) maxEnd = end;
         if (bv.is_rest || bv.pitch == null) continue;
         const note = Tone.Frequency(bv.pitch, "midi").toNote();
         Tone.Transport.schedule((t) => bassSynth.triggerAttackRelease(note, bv.duration, t), offset + bv.start_time);
+      }
+    }
+
+    if (hasPerc && playTrackPerc.checked) {
+      const stepSec = (60.0 / currentComposition.tempo) * 0.5;
+      const totalSteps = currentComposition.context?.total_steps || 32;
+      for (let s = 0; s < totalSteps; s += 2) {
+        const tPos = s * stepSec;
+        const pitch = s % 8 === 0 || s % 8 === 4 ? "C2" : "G2";
+        Tone.Transport.schedule((t) => kickSynth.triggerAttackRelease(pitch, "16n", t), offset + tPos);
       }
     }
 

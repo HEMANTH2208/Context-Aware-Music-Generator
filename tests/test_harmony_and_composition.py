@@ -116,6 +116,19 @@ def test_editable_composition_preserves_tracks(tmp_path: Path, monkeypatch) -> N
     assert updated.bass_events == orig_bass
     assert Path(updated.midi_path).exists()
 
+    # Without Bass selected, bass_events must be empty and bass disabled
+    no_bass_state = manager.create_composition(
+        genre="Cinematic",
+        mood="Romantic",
+        instruments=["Piano", "Strings", "Synthesizer"],
+        tempo=120,
+        duration_seconds=12,
+        random_seed=21,
+    )
+    assert no_bass_state.instrument_assignments["bass"]["enabled"] is False
+    assert no_bass_state.bass_events == []
+    assert "Bass" not in no_bass_state.instrument_assignments["selected"]
+
     # Regenerate chords: updates chords & preserves melody length
     orig_mel_len = len(updated.melody_events)
     updated_chords = manager.regenerate_chords(state.composition_id, random_seed=55)
