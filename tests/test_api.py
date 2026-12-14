@@ -94,9 +94,11 @@ def test_generate_and_download_workflow(tmp_path: Path) -> None:
     assert len(payload["note_events"]) == 60
     assert payload["download_url"].startswith("/api/download/")
 
-    # Download generated file
+    # Download generated MP3 file
+    assert payload["download_url"].endswith(".mp3")
     dl_res = client.get(payload["download_url"])
     assert dl_res.status_code == 200
+    assert dl_res.mimetype == "audio/mpeg"
     assert len(dl_res.data) > 0
 
     # Missing file returns 404
@@ -186,5 +188,8 @@ def test_composer_endpoints_and_options(tmp_path: Path, monkeypatch) -> None:
     assert patch_res.status_code == 200
     assert patch_res.get_json()["composition"]["tempo"] == 100
 
-    dl_res = client.get(patch_res.get_json()["composition"]["download_url"])
+    dl_url = patch_res.get_json()["composition"]["download_url"]
+    assert dl_url.endswith(".mp3")
+    dl_res = client.get(dl_url)
     assert dl_res.status_code == 200
+    assert dl_res.mimetype == "audio/mpeg"

@@ -19,6 +19,7 @@ artifacts/*.png
 artifacts/*.json
 outputs/*.mid
 outputs/*.midi
+outputs/*.mp3
 
 # IDE
 .vscode/

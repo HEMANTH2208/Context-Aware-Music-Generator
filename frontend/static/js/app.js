@@ -743,7 +743,10 @@
 
   compDownloadBtn.addEventListener("click", () => {
     if (currentComposition) {
-      downloadMidi(currentComposition.download_url, currentComposition.midi_filename);
+      downloadMidi(
+        currentComposition.download_url,
+        currentComposition.mp3_filename || currentComposition.midi_filename || "composition.mp3"
+      );
     }
   });
 

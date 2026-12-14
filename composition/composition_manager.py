@@ -8,6 +8,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from composition.audio_exporter import render_midi_to_mp3
 from composition.instrument_manager import resolve_instrument_assignments
 from composition.midi_composer import compose_multitrack_midi
 from config import BEATS_PER_STEP, OUTPUTS_DIR
@@ -43,6 +44,8 @@ class CompositionState:
     temperature: float
     midi_filename: str
     midi_path: Path
+    mp3_filename: str = ""
+    mp3_path: Path | None = None
     reference_features: dict[str, Any] | None = None
     reference_mode: str = "inspired"
     similarity_options: dict[str, bool] = field(default_factory=dict)
@@ -65,7 +68,8 @@ class CompositionState:
             "melody_events": self.melody_events,
             "bass_events": self.bass_events,
             "midi_filename": self.midi_filename,
-            "download_url": f"/api/download/{self.midi_filename}",
+            "mp3_filename": self.mp3_filename,
+            "download_url": f"/api/download/{self.mp3_filename or self.midi_filename}",
             "reference_features": self.reference_features,
             "reference_mode": self.reference_mode,
             "novelty_report": self.novelty_report,
@@ -128,6 +132,9 @@ class CompositionManager:
         )
         state.midi_path = midi_path
         state.midi_filename = midi_path.name
+        mp3_path = render_midi_to_mp3(midi_path)
+        state.mp3_path = mp3_path
+        state.mp3_filename = mp3_path.name
         return midi_path
 
     def create_composition(

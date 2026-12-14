@@ -16,6 +16,7 @@ from flask import (
 )
 from werkzeug.utils import secure_filename
 
+from composition.audio_exporter import render_midi_to_mp3
 from composition.composition_manager import CompositionManager
 from config import (
     DEFAULT_NUM_NOTES,
@@ -405,13 +406,16 @@ def generate_melody_endpoint() -> tuple[Any, int]:
             500,
         )
 
-    filename = result["filename"]
+    midi_path = Path(result["midi_path"])
+    mp3_path = render_midi_to_mp3(midi_path)
+    filename = mp3_path.name
     return (
         jsonify(
             {
                 "success": True,
                 "message": "Melody generated successfully",
                 "filename": filename,
+                "midi_filename": result["filename"],
                 "download_url": f"/api/download/{filename}",
                 "tempo": result["tempo"],
                 "temperature": result["temperature"],
@@ -430,8 +434,8 @@ def download_midi_endpoint(filename: str) -> Any:
         return jsonify({"success": False, "error": "Invalid filename."}), 400
 
     safe_name = secure_filename(filename)
-    if safe_name != filename or not safe_name.lower().endswith((".mid", ".midi")):
-        return jsonify({"success": False, "error": "Invalid MIDI filename."}), 400
+    if safe_name != filename or not safe_name.lower().endswith((".mp3", ".mid", ".midi")):
+        return jsonify({"success": False, "error": "Invalid audio filename."}), 400
 
     outputs_dir: Path = Path(current_app.config.get("OUTPUTS_DIR", OUTPUTS_DIR)).resolve()
     target_path = (outputs_dir / safe_name).resolve()
@@ -440,11 +444,12 @@ def download_midi_endpoint(filename: str) -> Any:
         return jsonify({"success": False, "error": "Invalid file path."}), 400
 
     if not target_path.exists() or not target_path.is_file():
-        return jsonify({"success": False, "error": "Requested MIDI file not found."}), 404
+        return jsonify({"success": False, "error": "Requested file not found."}), 404
 
+    mime = "audio/mpeg" if safe_name.lower().endswith(".mp3") else "audio/midi"
     return send_from_directory(
         directory=str(outputs_dir),
         path=safe_name,
         as_attachment=True,
-        mimetype="audio/midi",
+        mimetype=mime,
     )
