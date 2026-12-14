@@ -148,72 +148,114 @@ class ConditionalMusicGenerator:
             token_names, default_tempo_bpm=float(context_plan.tempo_bpm)
         )
 
-        # Align generated notes onto the composition's rhythmic grid and harmonic key
+        # Align generated Transformer notes onto a context-aware rhythmic & harmonic grid
         step_seconds = (60.0 / float(context_plan.tempo_bpm)) * BEATS_PER_STEP
-        note_duration = step_seconds * NOTE_DURATION_RATIO
         scale_pcs = get_scale_pitch_classes(context_plan.suggested_key)
         low_p, high_p = context_plan.pitch_range
+        rng = np.random.default_rng(random_seed)
 
-        step_to_pitch: dict[int, int] = {}
+        # Collect candidate pitches from Transformer output, filtered to register & key
+        candidate_pitches: list[int] = []
         for ev in symbolic_notes:
-            step = int(round(ev.onset / step_seconds))
-            if 0 <= step < context_plan.total_steps and step not in step_to_pitch:
-                p = max(low_p, min(high_p, ev.pitch))
-                chord = find_active_chord(step, chord_events)
-                if chord and (p % 12) not in scale_pcs and (p % 12) not in chord.pitch_classes:
-                    # Gently nudge out-of-key pitch by 1 semitone if needed
-                    if ((p + 1) % 12) in scale_pcs:
-                        p += 1
-                    elif ((p - 1) % 12) in scale_pcs:
-                        p -= 1
-                step_to_pitch[step] = p
+            p = max(low_p, min(high_p, ev.pitch))
+            if (p % 12) not in scale_pcs and context_plan.genre != "Jazz":
+                if ((p + 1) % 12) in scale_pcs:
+                    p += 1
+                elif ((p - 1) % 12) in scale_pcs:
+                    p -= 1
+            candidate_pitches.append(p)
+
+        # Determine rhythmic duration & rest pattern from rhythmic_feel, energy, and genre
+        feel = context_plan.rhythmic_feel
+        if feel == "sparse" or context_plan.genre == "Ambient":
+            dur_choices = [2, 3, 4]
+        elif feel == "syncopated" or context_plan.genre == "Jazz":
+            dur_choices = [1, 1, 2, 3]
+        elif feel == "steady" or context_plan.genre in ("Electronic", "Pop"):
+            dur_choices = [1, 1, 2]
+        else:
+            dur_choices = [1, 2, 2, 3]
 
         melody_events: list[dict[str, Any]] = []
-        for step in range(context_plan.total_steps):
-            start_time = round(step * step_seconds, 4)
-            if step in step_to_pitch:
-                pitch = step_to_pitch[step]
-                melody_events.append(
-                    {
-                        "pitch": pitch,
-                        "note_name": pretty_midi.note_number_to_name(pitch),
-                        "start_step": step,
-                        "duration_steps": 1,
-                        "start_time": start_time,
-                        "duration": round(note_duration, 4),
-                        "velocity": context_plan.dynamics_velocity,
-                        "is_rest": False,
-                    }
-                )
-            else:
+        step = 0
+        cand_idx = 0
+
+        while step < context_plan.total_steps:
+            active_chord = find_active_chord(step, chord_events)
+            # Syncopation: Jazz/Electronic occasionally rest on downbeat and hit offbeat
+            is_downbeat = (step % 8) == 0
+            play_prob = context_plan.note_density
+            if feel == "syncopated" and (step % 4) == 0:
+                play_prob *= 0.72
+            elif is_downbeat:
+                play_prob = min(0.95, play_prob + 0.15)
+
+            if float(rng.random()) > play_prob:
                 melody_events.append(
                     {
                         "pitch": None,
                         "note_name": "REST",
                         "start_step": step,
                         "duration_steps": 1,
-                        "start_time": start_time,
+                        "start_time": round(step * step_seconds, 4),
                         "duration": round(step_seconds, 4),
                         "velocity": 0,
                         "is_rest": True,
                     }
                 )
+                step += 1
+                continue
 
-        # Ensure at least some audible notes if Transformer stopped very early
+            dur_steps = min(
+                int(rng.choice(dur_choices)),
+                context_plan.total_steps - step,
+            )
+            if candidate_pitches:
+                pitch = candidate_pitches[cand_idx % len(candidate_pitches)]
+                cand_idx += 1
+            elif active_chord and active_chord.pitches:
+                pitch = min(high_p, max(low_p, active_chord.pitches[0] + 12))
+            else:
+                pitch = (low_p + high_p) // 2
+
+            # Enforce chord-tone attraction on strong beats or Simple complexity
+            if active_chord and active_chord.pitch_classes:
+                if (step % 4 == 0 or context_plan.complexity == "Simple") and (pitch % 12) not in active_chord.pitch_classes:
+                    pitch = min(
+                        range(max(low_p, pitch - 3), min(high_p, pitch + 4)),
+                        key=lambda c: (0 if (c % 12) in active_chord.pitch_classes else 10, abs(c - pitch)),
+                    )
+
+            vel_jitter = int(rng.integers(-6, 7))
+            vel = max(45, min(120, context_plan.dynamics_velocity + vel_jitter))
+            melody_events.append(
+                {
+                    "pitch": pitch,
+                    "note_name": pretty_midi.note_number_to_name(pitch),
+                    "start_step": step,
+                    "duration_steps": dur_steps,
+                    "start_time": round(step * step_seconds, 4),
+                    "duration": round(dur_steps * step_seconds * NOTE_DURATION_RATIO, 4),
+                    "velocity": vel,
+                    "is_rest": False,
+                }
+            )
+            step += dur_steps
+
+        # Guarantee at least one audible note if density rolled all rests
         if all(ev["is_rest"] for ev in melody_events) and chord_events:
-            for idx, ch in enumerate(chord_events):
-                if ch.start_step < len(melody_events) and ch.pitches:
-                    p = min(high_p, max(low_p, ch.pitches[0] + 12))
-                    melody_events[ch.start_step] = {
-                        "pitch": p,
-                        "note_name": pretty_midi.note_number_to_name(p),
-                        "start_step": ch.start_step,
-                        "duration_steps": 1,
-                        "start_time": round(ch.start_step * step_seconds, 4),
-                        "duration": round(note_duration, 4),
-                        "velocity": context_plan.dynamics_velocity,
-                        "is_rest": False,
-                    }
+            ch0 = chord_events[0]
+            p = min(high_p, max(low_p, (ch0.pitches[0] + 12) if ch0.pitches else 64))
+            melody_events[0] = {
+                "pitch": p,
+                "note_name": pretty_midi.note_number_to_name(p),
+                "start_step": 0,
+                "duration_steps": 2,
+                "start_time": 0.0,
+                "duration": round(2 * step_seconds * NOTE_DURATION_RATIO, 4),
+                "velocity": context_plan.dynamics_velocity,
+                "is_rest": False,
+            }
 
         return melody_events, prompt_ids
 

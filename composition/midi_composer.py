@@ -47,6 +47,7 @@ def compose_multitrack_midi(
     instrument_assignments: dict[str, Any],
     total_steps: int,
     energy: str = "Medium",
+    genre: str = "Folk",
     output_dir: Path = OUTPUTS_DIR,
     filename: str | None = None,
 ) -> Path:
@@ -75,20 +76,57 @@ def compose_multitrack_midi(
     if melody_inst.notes:
         midi.instruments.append(melody_inst)
 
-    # Track 2: Chords
+    # Track 2: Chords (genre-aware voicing / arpeggiation)
     chord_cfg = instrument_assignments["chords"]
     chords_inst = pretty_midi.Instrument(
         program=int(chord_cfg["program"]), name=f"Chords ({chord_cfg['name']})"
     )
+    step_sec = (60.0 / float(tempo_bpm)) * BEATS_PER_STEP
     for ch in chord_events:
         start = float(ch["start_time"])
-        end = start + float(ch["duration"])
-        if end <= start:
+        dur = float(ch["duration"])
+        end = start + dur
+        pitches = [int(p) for p in ch.get("pitches", [])]
+        if end <= start or not pitches:
             continue
-        for pitch in ch.get("pitches", []):
-            chords_inst.notes.append(
-                pretty_midi.Note(velocity=68, pitch=int(pitch), start=start, end=end)
-            )
+
+        if genre in ("Classical", "Electronic") and dur >= step_sec * 3:
+            # Arpeggiated pattern across the chord duration
+            arp_step = step_sec if genre == "Electronic" else step_sec * 1.5
+            t = start
+            idx = 0
+            while t + 0.05 < end:
+                p = pitches[idx % len(pitches)]
+                n_end = min(end, t + arp_step * 0.9)
+                chords_inst.notes.append(
+                    pretty_midi.Note(velocity=68, pitch=p, start=t, end=n_end)
+                )
+                t += arp_step
+                idx += 1
+        elif genre == "Jazz" and dur >= step_sec * 4:
+            # Syncopated two-hit comping
+            hit1_end = min(end, start + dur * 0.4)
+            hit2_start = start + dur * 0.5
+            hit2_end = min(end, hit2_start + dur * 0.42)
+            for p in pitches:
+                chords_inst.notes.append(pretty_midi.Note(velocity=70, pitch=p, start=start, end=hit1_end))
+                if hit2_end > hit2_start:
+                    chords_inst.notes.append(pretty_midi.Note(velocity=64, pitch=p, start=hit2_start, end=hit2_end))
+        elif genre == "Pop" and energy in ("Medium", "High") and dur >= step_sec * 4:
+            # Quarter-note rhythmic chord pulse
+            beat_sec = 60.0 / float(tempo_bpm)
+            t = start
+            while t + 0.05 < end:
+                n_end = min(end, t + beat_sec * 0.85)
+                for p in pitches:
+                    chords_inst.notes.append(pretty_midi.Note(velocity=68, pitch=p, start=t, end=n_end))
+                t += beat_sec
+        else:
+            # Sustained pad / strummed voicing (Cinematic, Ambient, Folk)
+            for p in pitches:
+                chords_inst.notes.append(
+                    pretty_midi.Note(velocity=66, pitch=p, start=start, end=end)
+                )
     if chords_inst.notes:
         midi.instruments.append(chords_inst)
 

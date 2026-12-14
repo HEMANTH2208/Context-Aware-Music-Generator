@@ -182,25 +182,58 @@ def _roman_to_chord_spec(
     return symbol, root_name, quality, pitches
 
 
+GENRE_PROGRESSION_OVERRIDES: dict[str, dict[str, list[list[str]]]] = {
+    "Jazz": {
+        "major": [["ii", "V", "I", "vi"], ["iii", "vi", "ii", "V"]],
+        "minor": [["i", "ii°", "V", "i"], ["i", "iv", "VII", "III"]],
+    },
+    "Cinematic": {
+        "major": [["I", "V", "vi", "IV"], ["I", "iii", "IV", "V"]],
+        "minor": [["i", "VI", "III", "VII"], ["i", "iv", "VI", "V"]],
+    },
+    "Ambient": {
+        "major": [["I", "IV", "I", "V"]],
+        "minor": [["i", "VI", "i", "VII"]],
+    },
+    "Pop": {
+        "major": [["I", "V", "vi", "IV"], ["vi", "IV", "I", "V"]],
+        "minor": [["i", "VI", "III", "VII"], ["i", "VII", "VI", "V"]],
+    },
+    "Electronic": {
+        "major": [["I", "vi", "IV", "V"]],
+        "minor": [["i", "VII", "VI", "VII"], ["i", "iv", "VI", "V"]],
+    },
+}
+
+
 def generate_chord_progression(
     context_plan: MusicalContextPlan,
     seed: int | None = None,
 ) -> list[ChordEvent]:
-    """Generate a measure-aligned rule-based chord progression for the composition."""
+    """Generate a genre-, mood-, and measure-aligned chord progression."""
     rng = random.Random(seed)
-    templates_map = (
-        MINOR_TEMPLATES if context_plan.tonality == "minor" else MAJOR_TEMPLATES
-    )
-    candidates = templates_map.get(
-        context_plan.harmony_complexity, templates_map["moderate"]
-    )
+    genre_map = GENRE_PROGRESSION_OVERRIDES.get(context_plan.genre)
+    if genre_map and context_plan.tonality in genre_map:
+        candidates = genre_map[context_plan.tonality]
+    else:
+        templates_map = (
+            MINOR_TEMPLATES if context_plan.tonality == "minor" else MAJOR_TEMPLATES
+        )
+        candidates = templates_map.get(
+            context_plan.harmony_complexity, templates_map["moderate"]
+        )
     template = rng.choice(candidates)
 
     step_seconds = (60.0 / float(context_plan.tempo_bpm)) * BEATS_PER_STEP
     total_steps = context_plan.total_steps
 
-    # One chord per measure (8 half-beat steps) for clean harmonic pacing
-    chord_span_steps = STEPS_PER_MEASURE
+    # Ambient holds chords across 2 measures (16 steps); High energy changes faster (4-8 steps)
+    if context_plan.genre == "Ambient":
+        chord_span_steps = STEPS_PER_MEASURE * 2
+    elif context_plan.energy == "High" and context_plan.genre in ("Electronic", "Pop", "Jazz"):
+        chord_span_steps = STEPS_PER_MEASURE // 2
+    else:
+        chord_span_steps = STEPS_PER_MEASURE
     events: list[ChordEvent] = []
     step = 0
     measure = 1

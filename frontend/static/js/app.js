@@ -397,11 +397,41 @@
     }
 
     if (playTrackChords.checked) {
+      const genre = currentComposition.context?.genre || "Folk";
+      const energy = currentComposition.context?.energy || "Medium";
+      const stepSec = (60.0 / currentComposition.tempo) * 0.5;
       for (const ch of currentComposition.chord_events || []) {
         const end = ch.start_time + ch.duration;
         if (end > maxEnd) maxEnd = end;
         const notes = (ch.pitches || []).map((p) => Tone.Frequency(p, "midi").toNote());
-        if (notes.length > 0) {
+        if (notes.length === 0) continue;
+
+        if ((genre === "Classical" || genre === "Electronic") && ch.duration >= stepSec * 3) {
+          const arpStep = genre === "Electronic" ? stepSec : stepSec * 1.5;
+          let tPos = ch.start_time;
+          let idx = 0;
+          while (tPos + 0.05 < end) {
+            const n = notes[idx % notes.length];
+            const d = Math.min(arpStep * 0.9, end - tPos);
+            const schedTime = offset + tPos;
+            Tone.Transport.schedule((t) => chordSynth.triggerAttackRelease(n, d, t), schedTime);
+            tPos += arpStep;
+            idx += 1;
+          }
+        } else if (genre === "Jazz" && ch.duration >= stepSec * 4) {
+          const d1 = ch.duration * 0.4;
+          const t2 = ch.start_time + ch.duration * 0.5;
+          const d2 = ch.duration * 0.42;
+          Tone.Transport.schedule((t) => chordSynth.triggerAttackRelease(notes, d1, t), offset + ch.start_time);
+          Tone.Transport.schedule((t) => chordSynth.triggerAttackRelease(notes, d2, t), offset + t2);
+        } else if (genre === "Pop" && (energy === "Medium" || energy === "High") && ch.duration >= stepSec * 4) {
+          const beatSec = 60.0 / currentComposition.tempo;
+          for (let tPos = ch.start_time; tPos + 0.05 < end; tPos += beatSec) {
+            const d = Math.min(beatSec * 0.85, end - tPos);
+            const schedTime = offset + tPos;
+            Tone.Transport.schedule((t) => chordSynth.triggerAttackRelease(notes, d, t), schedTime);
+          }
+        } else {
           Tone.Transport.schedule((t) => chordSynth.triggerAttackRelease(notes, ch.duration, t), offset + ch.start_time);
         }
       }

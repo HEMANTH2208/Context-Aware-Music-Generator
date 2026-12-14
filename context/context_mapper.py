@@ -273,13 +273,11 @@ def map_context_to_music(
         tonality = "minor" if "minor" in suggested_key.lower() else "major"
     else:
         tonality = mood_cfg["tonality"]
-        suggested_key = (
-            mood_cfg["key"]
-            if (resolved_mood != "Calm" or resolved_genre == "Folk")
-            else genre_cfg["key"]
-        )
-        if tonality == "minor" and "major" in suggested_key.lower():
-            suggested_key = mood_cfg["key"]
+        # Combine genre root with mood tonality so different genres/moods get distinct keys
+        genre_root = genre_cfg["key"].split()[0]
+        mood_root = mood_cfg["key"].split()[0]
+        chosen_root = genre_root if resolved_genre != "Folk" else mood_root
+        suggested_key = f"{chosen_root} {tonality}"
 
     note_density = max(
         0.40, min(0.95, round(energy_cfg["base_density"] + mood_cfg["density_mod"], 2))

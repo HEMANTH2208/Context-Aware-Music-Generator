@@ -123,6 +123,7 @@ class CompositionManager:
             instrument_assignments=state.instrument_assignments,
             total_steps=state.context_plan.total_steps,
             energy=state.context_plan.energy,
+            genre=state.context_plan.genre,
             output_dir=self.outputs_dir,
         )
         state.midi_path = midi_path
