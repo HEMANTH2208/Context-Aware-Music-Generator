@@ -1,6 +1,7 @@
 (() => {
   // Navigation & Drawers
   const navNewBtn = document.getElementById("nav-new-btn");
+  const presetChips = document.querySelectorAll(".preset-chip");
   const navHistoryBtn = document.getElementById("nav-history-btn");
   const navSettingsBtn = document.getElementById("nav-settings-btn");
   const infoDrawer = document.getElementById("info-drawer");
@@ -506,9 +507,23 @@
     compWorkspace.classList.add("hidden");
     compEmptyState.classList.remove("hidden");
     compIdBadge.classList.add("hidden");
-    compTitle.textContent = "Composition Workspace";
+    compTitle.textContent = "Composition Stage";
     compSubtitle.textContent = "";
     setStatus("", "Ready");
+  });
+
+  presetChips.forEach((chip) => {
+    chip.addEventListener("click", () => {
+      ctxGenre.value = chip.dataset.genre || "Folk";
+      ctxMood.value = chip.dataset.mood || "Calm";
+      ctxSituation.value = chip.dataset.situation || "General background music";
+      ctxEnergy.value = chip.dataset.energy || "Medium";
+      if (chip.dataset.tempo) {
+        ctxTempo.value = chip.dataset.tempo;
+        ctxTempoVal.textContent = `${chip.dataset.tempo} BPM`;
+      }
+      setStatus("", `Preset loaded: ${chip.textContent}`);
+    });
   });
 
   ctxTempo.addEventListener("input", () => {
